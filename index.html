@@ -438,7 +438,7 @@ function sheetPatron(){const id=curId,p=P.parcels[id],f=feats.get(id),pr=f?f.pro
    <div class="sec" style="margin-top:4px">Équipe</div>
    <div class="chips">${P.workers.map(w=>`<button class="chip ${p.team.includes(w.id)?'on':''}" data-w="${w.id}"><span class="av" style="background:${w.color}">${esc(ini(w))}</span>${esc(w.prenom)}</button>`).join('')||'<span class="meta">Aucun saisonnier : créez-les dans l\'onglet Équipe.</span>'}</div>
    <div class="sec">Résultat</div>
-   <div class="inl" style="margin-bottom:6px"><input type="number" id="pB" inputmode="numeric" placeholder="Nombre de bottes" value="${p.bottes??''}" aria-label="Nombre de bottes"><select id="pT" aria-label="Type de bottes">${TYPES_B.map(t=>`<option ${t===p.type?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div class="inl" style="margin-bottom:6px"><input type="number" id="pB" inputmode="numeric" placeholder="Nombre de bottes" value="${p.bottes??''}" aria-label="Nombre de bottes"><span class="meta" style="white-space:nowrap">bottes</span></div>
    <div class="meta" style="margin-bottom:12px">${p.done?`Terminée le ${dShort(p.done.date)}${p.done.by?' par '+esc(p.done.by):''}`:''}${bha}</div>
    <div class="sec">Tas de bottes (${tasOf(id).length})</div>
    <div class="box" style="padding:4px 14px">${tasOf(id).map(t=>`<div class="tasrow"><span style="width:26px">${TAS_SVG.replace('<svg','<svg width="26" height="22"')}</span><div>${t.note?esc(t.note):'Tas'}<div class="meta">${t.by==='patron'?'posé par vous':'posé par '+esc((P.workers.find(w=>w.id===t.by)||{}).prenom||'saisonnier')}</div></div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">Modifier</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Aucun tas posé.</div>'}</div>
@@ -449,7 +449,6 @@ function sheetPatron(){const id=curId,p=P.parcels[id],f=feats.get(id),pr=f?f.pro
   $('#pDate').onchange=e=>{p.date=e.target.value;if(p.date&&p.status==='afaire')p.status='planif';saveP();setLabel(id);restyle();renderSheet();refresh()};
   $$('#shBody [data-w]').forEach(b=>b.onclick=()=>{const w=b.dataset.w;p.team=p.team.includes(w)?p.team.filter(x=>x!==w):[...p.team,w];saveP();renderSheet();refresh()});
   $('#pB').onchange=e=>{p.bottes=e.target.value===''?null:+e.target.value;saveP();renderSheet();refresh()};
-  $('#pT').onchange=e=>{p.type=e.target.value;saveP()};
   $('#pNote').onchange=e=>{p.note=e.target.value;saveP()};
   $$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(id,b.dataset.t));
   $('#pTas').onclick=()=>startTas(id);
@@ -591,14 +590,14 @@ function sheetSais(){const id=curId,p=W.missions[id];if(!p)return closeSheet();$
    <div class="box"><div class="meta">Prévu</div><div style="font-weight:600;font-size:17px;text-transform:capitalize">${p.d?dLong(p.d):'Date non fixée'}</div>${p.no?`<div class="meta" style="margin-top:8px">Consignes du patron</div><div>${esc(p.no)}</div>`:''}</div>
    <div class="big" style="margin-bottom:14px"><a href="${itin(p.g)}" target="_blank" rel="noopener">Itinéraire</a>${p.st==='faite'?'<button id="sRe">Rouvrir</button>':p.st==='encours'?'<button class="pri" id="sEnd">Terminer la parcelle</button>':'<button class="pri" id="sGo">Commencer</button>'}</div>
    <div class="sec" style="margin-top:0">Bottes pressées</div>
-   <div class="inl" style="margin-bottom:14px"><input type="number" id="sB" inputmode="numeric" placeholder="Nombre total" value="${p.b??''}" aria-label="Nombre de bottes"><select id="sT" aria-label="Type">${TYPES_B.map(t=>`<option ${t===p.ty?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div class="inl" style="margin-bottom:14px"><input type="number" id="sB" inputmode="numeric" placeholder="Nombre total" value="${p.b??''}" aria-label="Nombre de bottes"><span class="meta" style="white-space:nowrap">bottes</span></div>
    <div class="sec">Tas (${(p.tas||[]).length})</div>
    <div class="box" style="padding:4px 14px">${(p.tas||[]).map(t=>`<div class="tasrow"><span style="width:26px">${TAS_SVG.replace('<svg','<svg width="26" height="22"')}</span><div>${t.note?esc(t.note):'Tas'}</div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">Modifier</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Posez un tas à l\'endroit où les bottes sont regroupées.</div>'}</div>
    <div class="big"><button id="sTas">+ Poser un tas sur la carte</button></div>`;
   const set=st=>{p.st=st;if(st==='faite')p.dd=TODAY;saveW();restyle();renderSheet();refresh()};
   const g=$('#sGo');if(g)g.onclick=()=>set('encours');const r=$('#sRe');if(r)r.onclick=()=>set('encours');
   const e=$('#sEnd');if(e)e.onclick=()=>{if(!p.b){modal('Combien de bottes ?',fld('eB','Nombre total de bottes sur la parcelle',(p.tas||[]).reduce((a,t)=>a+t.n,0)||'','number','inputmode="numeric" autofocus'),()=>{const v=parseInt($('#eB').value,10);if(!v){toast('Indiquez le nombre de bottes');return false}p.b=v;set('faite');toast('Parcelle terminée · pensez à envoyer le rapport')},'Terminer');return}set('faite');toast('Parcelle terminée · pensez à envoyer le rapport')};
-  $('#sB').onchange=ev=>{p.b=ev.target.value===''?null:+ev.target.value;saveW();refresh()};$('#sT').onchange=ev=>{p.ty=ev.target.value;saveW()};
+  $('#sB').onchange=ev=>{p.b=ev.target.value===''?null:+ev.target.value;saveW();refresh()};
   $$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(id,b.dataset.t));$('#sTas').onclick=()=>startTas(id)}
 function renderMine(){const ms=Object.values(W.missions);const sorted=ms.sort((a,b)=>(a.d||'9').localeCompare(b.d||'9'));
   const row=p=>`<button class="job" data-go="${esc(p.i)}"><span class="bar2" style="background:${STAT[p.st][1]};border:1px solid #0001"></span><div><div class="t">${esc(p.n)}</div><div class="d">${fmt(p.s,1)} ha · ${p.d?dShort(p.d):'date à fixer'}${p.b?' · '+fmt(p.b)+' bottes':''}${gpsPos&&feats.get(p.i)?' · '+distTo(p.i):''}</div></div><span class="avs" style="font-size:12.5px;color:var(--mute)">${STAT[p.st][0]}</span></button>`;
