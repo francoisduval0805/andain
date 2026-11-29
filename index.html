@@ -162,6 +162,35 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .mfoot{display:flex;gap:8px;margin-top:8px}.mfoot .btn{flex:1;justify-content:center}
 .toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:#151515ee;color:#fff;padding:10px 16px;border-radius:10px;z-index:1100;font-size:14px;display:none;max-width:90%}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+/* ---- version ordinateur ---- */
+@media (min-width:900px){
+ body{background:var(--bg)}
+ .app{max-width:none;height:100vh;margin:0;border-radius:0;box-shadow:none}
+ .tabs{top:0;bottom:0;left:0;right:auto;width:92px;height:auto;padding:22px 0 0;grid-template-columns:1fr;grid-auto-rows:76px;align-content:start;border-top:0;border-right:1px solid var(--line);background:var(--card)}
+ .tabs button{font-size:12px;border-radius:14px;margin:0 10px}
+ .tabs button.on{background:var(--soft)}
+ .view{inset:0 0 0 92px}
+ .top{max-width:560px;padding:18px 18px 0}
+ .side{right:18px;top:18px;transition:right .3s}
+ .app.sheet-on .side{right:470px}
+ .legend{left:18px;top:76px}
+ .sheet{left:auto;right:16px;top:16px;bottom:16px;width:440px;max-height:none;border-radius:18px;transform:translateX(calc(100% + 40px))}
+ .sheet.open,.sheet.full{height:auto;transform:none}
+ .grab{display:none}
+ .sh-head{padding-top:18px}
+ .selbar{left:50%;right:auto;transform:translateX(-50%);bottom:28px;width:min(640px,80%)}
+ .hint{bottom:28px}
+ .toast{bottom:28px}
+ .page{max-width:1080px;margin:0 auto;padding:40px 40px 60px}
+ .page h1{font-size:40px}
+ .modal{align-items:center;justify-content:center}
+ .mbox{max-width:560px;border-radius:18px;max-height:86vh}
+ .login{align-items:center}
+ .login>*{width:100%;max-width:420px}
+ #v-plan .day,#teamPage .wk{max-width:none}
+}
+@media (min-width:1300px){#planPage .week~.day{display:inline-block;vertical-align:top;width:calc(50% - 6px);margin-right:6px}}
+
 
 /* ---- PailleWork : ajouts ---- */
 .brand{font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.01em}
