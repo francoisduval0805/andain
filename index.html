@@ -8,9 +8,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Andain">
+<meta name="apple-mobile-web-app-title" content="PailleWork">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>Andain – pressage</title>
+<title>PailleWork Pro</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 /* VOICE  : outil de travail sobre, comme une appli native bien finie
@@ -163,7 +163,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:#151515ee;color:#fff;padding:10px 16px;border-radius:10px;z-index:1100;font-size:14px;display:none;max-width:90%}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
 
-/* ---- Andain : ajouts ---- */
+/* ---- PailleWork : ajouts ---- */
 .brand{font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.01em}
 .selbar{position:absolute;left:10px;right:10px;bottom:70px;z-index:850;background:#151515f2;backdrop-filter:blur(14px);color:#fff;border-radius:16px;padding:10px 10px 10px 14px;display:none;align-items:center;gap:6px;flex-wrap:wrap;box-shadow:0 10px 30px #0004}
 .selbar.on{display:flex}
@@ -511,7 +511,7 @@ function renderPlan(){const ps=Object.values(P.parcels);const d=new Date();const
   const inW=ps.filter(p=>p.status!=='suspens'&&days.includes(p.date));
   const todo=ps.filter(p=>p.status==='afaire'||(p.status!=='suspens'&&p.status!=='faite'&&!p.date));const susp=ps.filter(p=>p.status==='suspens');const done=ps.filter(p=>p.status==='faite');
   const late=ps.filter(p=>p.date&&p.date<TODAY&&(p.status==='planif'||p.status==='encours'));
-  $('#planPage').innerHTML=`<div class="brand">${esc(P.ferme||'Andain')}</div><h1>Planning</h1>
+  $('#planPage').innerHTML=`<div class="brand">${esc(P.ferme||'PailleWork Pro')}</div><h1>Planning</h1>
    <div class="kpi"><div><b>${fmt(inW.reduce((a,p)=>a+p.surface,0),1)} ha</b><span>cette semaine</span></div><div><b>${done.length}/${ps.filter(p=>p.status!=='suspens').length}</b><span>parcelles faites</span></div><div><b>${fmt(ps.reduce((a,p)=>a+(p.bottes||0),0))}</b><span>bottes pressées</span></div></div>
    <div class="acts" style="margin:0 0 4px"><button class="pri" id="goSel">+ Sélectionner des parcelles sur la carte</button></div>
    <div class="week"><button id="wP" aria-label="Semaine précédente">‹</button><b>Semaine du ${new Date(days[0]+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}</b><button id="wN" aria-label="Semaine suivante">›</button></div>
@@ -528,7 +528,7 @@ function goParcel(id){show('map');const f=feats.get(id);if(f)map.fitBounds(L.geo
 /* ================= équipe (patron) ================= */
 let wOpen=null;
 function renderTeam(){const ps=Object.values(P.parcels);
-  $('#teamPage').innerHTML=`<div class="brand">${esc(P.ferme||'Andain')}</div><h1>Équipe</h1>
+  $('#teamPage').innerHTML=`<div class="brand">${esc(P.ferme||'PailleWork Pro')}</div><h1>Équipe</h1>
    <div class="kpi"><div><b>${P.workers.length}</b><span>saisonniers</span></div><div><b>${ps.filter(p=>p.status==='faite').length}</b><span>parcelles faites</span></div><div><b>${fmt(ps.reduce((a,p)=>a+(p.bottes||0),0))}</b><span>bottes</span></div></div>
    <div class="acts" style="margin:0 0 14px"><button class="pri" id="addW">+ Nouveau saisonnier</button><button id="impR">Importer un rapport</button></div>
    ${P.workers.map(w=>{const mine=ps.filter(p=>p.team.includes(w.id));const open=mine.filter(p=>p.status==='planif'||p.status==='encours');const fait=mine.filter(p=>p.status==='faite');
@@ -565,7 +565,7 @@ function workerForm(w){const e=w||{};
 let pending=null;
 async function receiveMission(m){pending=m;const known=W.me&&W.me.id===m.w.id;if(known)return acceptMission();showLogin()}
 function showLogin(){const m=pending;const L2=$('#login');L2.classList.add('on');
-  L2.innerHTML=`<div class="brand">${esc(m.f||'Andain')} · pressage</div><h1>Bonjour ${esc(m.w.p)}</h1><p class="meta" style="margin:0">${m.ps.length} parcelle${m.ps.length>1?'s':''} à presser vous attend${m.ps.length>1?'ent':''}. Entrez le code à 4 chiffres donné par votre patron.</p>
+  L2.innerHTML=`<div class="brand">${esc(m.f||'PailleWork Pro')} · pressage</div><h1>Bonjour ${esc(m.w.p)}</h1><p class="meta" style="margin:0">${m.ps.length} parcelle${m.ps.length>1?'s':''} à presser vous attend${m.ps.length>1?'ent':''}. Entrez le code à 4 chiffres donné par votre patron.</p>
    <input id="pin" inputmode="numeric" maxlength="4" autocomplete="one-time-code" aria-label="Code secret">
    <div class="big"><button class="pri" id="pinOk">Valider</button></div>${W.me&&W.me.id!==m.w.id?`<p class="note">Ce téléphone est actuellement au nom de ${esc(W.me.prenom)} : valider le remplacera.</p>`:''}
    <p class="note">Ce lien ne vous est pas destiné ? <button id="pinNo" style="text-decoration:underline;color:var(--mute);font-size:12px">Ignorer</button></p>`;
@@ -594,7 +594,7 @@ function sheetSais(){const id=curId,p=W.missions[id];if(!p)return closeSheet();$
 function renderMine(){const ms=Object.values(W.missions);const sorted=ms.sort((a,b)=>(a.d||'9').localeCompare(b.d||'9'));
   const row=p=>`<button class="job" data-go="${esc(p.i)}"><span class="bar2" style="background:${STAT[p.st][1]};border:1px solid #0001"></span><div><div class="t">${esc(p.n)}</div><div class="d">${fmt(p.s,1)} ha · ${p.d?dShort(p.d):'date à fixer'}${p.b?' · '+fmt(p.b)+' bottes':''}${gpsPos&&feats.get(p.i)?' · '+distTo(p.i):''}</div></div><span class="avs" style="font-size:12.5px;color:var(--mute)">${STAT[p.st][0]}</span></button>`;
   const today=sorted.filter(p=>p.st!=='faite'&&p.d&&p.d<=TODAY),next=sorted.filter(p=>p.st!=='faite'&&!(p.d&&p.d<=TODAY)),done=sorted.filter(p=>p.st==='faite');
-  $('#planPage').innerHTML=`<div class="brand">${esc(W.ferme||'Andain')}</div><h1>Mes parcelles</h1>
+  $('#planPage').innerHTML=`<div class="brand">${esc(W.ferme||'PailleWork Pro')}</div><h1>Mes parcelles</h1>
    <div class="kpi"><div><b>${today.length+next.length}</b><span>à faire</span></div><div><b>${done.length}</b><span>faites</span></div><div><b>${fmt(ms.reduce((a,p)=>a+(p.b||0),0))}</b><span>bottes</span></div></div>
    <div class="sec">Aujourd'hui</div><div class="day">${today.map(row).join('')||'<div class="meta">Rien de prévu aujourd\'hui.</div>'}</div>
    <div class="sec">À venir</div><div class="day">${next.map(row).join('')||'<div class="meta">—</div>'}</div>
@@ -607,7 +607,7 @@ async function sendReport(){const ms=Object.values(W.missions);if(!ms.length)ret
   modal('Envoyer le rapport',`<p class="meta" style="margin-top:-6px">Le patron ouvre ce lien : vos bottes, vos tas et l'avancement s'ajoutent à son planning.</p><input class="link" readonly value="${esc(url)}"><div class="acts"><button id="cpR">Copier</button><a href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><a href="sms:?&body=${encodeURIComponent(msg)}">SMS</a></div>`);
   $('#cpR').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Lien copié')}catch(e){$('#mbox .link').select()}}}
 function renderProfil(){const me=W.me;const ms=Object.values(W.missions);
-  $('#teamPage').innerHTML=`<div class="brand">${esc(W.ferme||'Andain')}</div><h1>Profil</h1>
+  $('#teamPage').innerHTML=`<div class="brand">${esc(W.ferme||'PailleWork Pro')}</div><h1>Profil</h1>
    <div class="box inl" style="margin-top:16px"><span class="av big" style="background:#4a6b8c">${esc(ini(me))}</span><div><b style="font-weight:600;font-size:17px">${esc(me.prenom)} ${esc(me.nom)}</b><div class="meta">Saisonnier · ${esc(W.ferme||'—')}</div></div></div>
    <div class="kpi k2"><div><b>${ms.filter(p=>p.st==='faite').length}</b><span>parcelles faites</span></div><div><b>${fmt(ms.reduce((a,p)=>a+(p.b||0),0))}</b><span>bottes pressées</span></div></div>
    <div class="big" style="margin-bottom:10px"><button class="pri" id="rep2">Envoyer mon rapport au patron</button></div>
