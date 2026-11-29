@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f6f3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Andain">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Andain – pressage</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* VOICE  : outil de travail sobre, comme une appli native bien finie
+   IDEA   : une page de carnet propre posée sur la photo aérienne
+   PICTURE: la carte satellite plein écran, le reste en retrait
+   COLOUR : blanc cassé, encre presque noire, filets gris clairs ; la couleur vient des cultures
+   TYPE   : police système (SF Pro sur Apple), chiffres tabulaires, graisses 400/600 */
+:root{--bg:#f6f6f3;--card:#fff;--ink:#151515;--mute:#86867f;--line:#e8e7e2;--soft:#efeeea;--red:#b3261e;--g:#151515;--wheat:#151515;
+--t-sol:#8b6a4a;--t-semis:#4f7a5a;--t-ferti:#4a6b8c;--t-phyto:#9a4a3f;--t-recolte:#a8842e;--t-autre:#7a7a74;
+--r:14px;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:#e9e8e3;font:16px/1.45 var(--font);color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.app{position:relative;max-width:430px;height:100%;margin:0 auto;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+@media(min-width:700px){.app{height:min(900px,95vh);margin-top:2.5vh;border-radius:40px;box-shadow:0 0 0 1px #0000000f,0 30px 70px #00000026}}
+.view{position:absolute;inset:0 0 60px 0;display:none}
+.view.on{display:block}
+#map{position:absolute;inset:0;background:#cfd2cc}
+h1,h2,h3,.num{font-family:var(--font);font-weight:600;letter-spacing:-.02em}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* onglets */
+.tabs{position:absolute;left:0;right:0;bottom:0;height:60px;padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(3,1fr);background:#fffffff2;backdrop-filter:blur(20px);border-top:1px solid var(--line);z-index:900}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mute);font-size:11px;font-weight:500}
+.tabs button svg{width:22px;height:22px;stroke-width:1.7}
+.tabs button.on{color:var(--ink)}
+/* barre haute carte */
+.top{position:absolute;top:0;left:0;right:0;z-index:700;padding:calc(env(safe-area-inset-top) + 12px) 12px 0;display:flex;gap:8px}
+.search{flex:1;position:relative}
+.search input{width:100%;height:44px;border-radius:12px;border:0;padding:0 14px 0 40px;background:#fffffff5;box-shadow:0 1px 2px #0000001a,0 4px 16px #0000001a}
+.search input::placeholder{color:var(--mute)}
+.search svg{position:absolute;left:13px;top:12px;width:19px;height:19px;color:var(--mute)}
+.sug{position:absolute;top:50px;left:0;right:0;background:#fff;border-radius:12px;box-shadow:0 8px 30px #00000026;overflow:hidden}
+.sug button{display:block;width:100%;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.fab{width:44px;height:44px;border-radius:12px;background:#fffffff5;box-shadow:0 1px 2px #0000001a,0 4px 16px #0000001a;display:grid;place-items:center;color:var(--ink)}
+.fab svg{width:20px;height:20px;stroke-width:1.8}
+.side{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 66px);z-index:700;display:flex;flex-direction:column;gap:8px}
+.fab.on{background:var(--ink);color:#fff}
+.hint{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;z-index:650;background:#151515e6;backdrop-filter:blur(10px);color:#fff;padding:9px 14px;border-radius:10px;font-size:13.5px;width:max-content;max-width:92%;text-align:center}
+.legend{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 66px);z-index:650;background:#fffffff2;border-radius:10px;padding:7px 10px;font-size:12px;box-shadow:0 1px 2px #0000001a,0 4px 16px #00000014;max-width:150px;color:#3a3a36}
+.legend div{display:flex;align-items:center;gap:7px;line-height:1.7}
+.legend i{width:9px;height:9px;border-radius:50%;flex:none}
+.leaflet-control-attribution{font-size:9.5px!important;background:#ffffffb0!important}
+.lbl{background:none;border:0;box-shadow:none;color:#fff;font:600 11.5px var(--font);text-shadow:0 1px 2px #000c;white-space:nowrap}
+.lbl::before{display:none}
+/* fiche parcelle */
+.sheet{position:absolute;left:0;right:0;bottom:60px;z-index:800;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -1px 0 #0000000d,0 -12px 40px #00000026;transform:translateY(calc(100% + 90px));visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s;display:flex;flex-direction:column;max-height:calc(100% - 60px)}
+.sheet.open{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.8,.2,1);height:58%}
+.sheet.open~.hint,.app.sheet-on .hint{display:none!important}
+.sheet.full{height:calc(100% - 60px - env(safe-area-inset-top) - 8px)}
+.grab{padding:8px 0 4px;display:grid;place-items:center;width:100%}
+.grab span{width:36px;height:5px;border-radius:9px;background:#d6d5cf}
+.sh-head{padding:4px 18px 12px;display:flex;gap:8px;align-items:flex-start}
+.sh-head h2{margin:0;font-size:24px;line-height:1.15}
+.meta{color:var(--mute);font-size:13.5px}
+.x{width:36px;height:36px;border-radius:50%;background:var(--soft);display:grid;place-items:center;flex:none;color:var(--ink)}
+.x svg{width:16px;height:16px}
+.seasons{display:flex;gap:6px;overflow-x:auto;padding:0 18px 14px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.seasons button{flex:none;scroll-snap-align:start;padding:7px 13px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;white-space:nowrap;text-align:left}
+.seasons button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.seasons button small{display:block;font-size:11.5px;font-weight:400;opacity:.65}
+.sh-body{overflow-y:auto;padding:0 18px 90px;flex:1}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 4px;margin-bottom:16px}
+.sum div{padding:0 8px;border-left:1px solid var(--line)}
+.sum div:first-child{border:0}
+.sum b{display:block;font-size:19px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.sum span{font-size:11.5px;color:var(--mute)}
+.crop{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:14.5px}
+.crop select{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px}
+.crop .prev{color:var(--mute);font-size:13.5px}
+.month{font-size:12.5px;font-weight:600;color:var(--mute);margin:18px 0 8px;text-transform:capitalize}
+.iv{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px;overflow:hidden}
+.iv>button{display:flex;gap:12px;width:100%;text-align:left;padding:11px 12px;align-items:center}
+.ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--soft)}
+.ic svg{width:18px;height:18px;stroke-width:1.8}
+.iv .t{font-weight:600;font-size:15px;line-height:1.25}
+.iv .d{color:var(--mute);font-size:13.5px}
+.iv .dt{margin-left:auto;text-align:right;font-size:13px;white-space:nowrap;color:var(--mute)}
+.det{display:none;padding:2px 14px 14px 58px;font-size:14px}
+.iv.x2 .det{display:block}
+.det dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+.det dt{color:var(--mute)}.det dd{margin:0;font-weight:500}
+.del{margin-top:10px;color:var(--red);font-weight:500;font-size:14px;padding:6px 0}
+.plan{border:1px dashed #d3d2cb;border-radius:var(--r);padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;gap:12px}
+.plan .ic{opacity:.6}
+.plan .add{margin-left:auto;border:1px solid var(--ink);color:var(--ink);font-weight:600;border-radius:9px;padding:6px 11px;font-size:13.5px;white-space:nowrap}
+.cta{position:absolute;left:18px;right:18px;bottom:14px;height:50px;border-radius:13px;background:var(--ink);color:#fff;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 20px #00000026}
+.cta svg{width:18px;height:18px}
+.empty{text-align:center;color:var(--mute);padding:28px 12px;font-size:14.5px}
+.empty b{color:var(--ink);font-weight:600}
+.empty button{margin:12px 4px 0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-weight:600;color:var(--ink);font-size:14px}
+.note{font-size:12px;color:var(--mute);margin:16px 0 0}
+/* pages */
+.page{overflow-y:auto;height:100%;padding:calc(env(safe-area-inset-top) + 22px) 18px 30px}
+.page h1{font-size:32px;line-height:1.1;margin:0 0 2px}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:18px 0 14px;padding:12px 0}
+.kpi div{padding:0 14px;border-left:1px solid var(--line)}
+.kpi div:first-child{border:0}
+.kpi b{display:block;font-size:21px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.kpi span{font-size:12px;color:var(--mute)}
+.row{flex:1;display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:6px;width:100%;text-align:left}
+.sw{width:12px;height:36px;border-radius:4px;flex:none}
+.row .t{font-weight:600;font-size:16px;line-height:1.25}
+.row .d{color:var(--mute);font-size:13.5px}
+.row .r{margin-left:auto;text-align:right;font-size:16px;font-weight:600;white-space:nowrap}
+.row .r small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+.filters{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;scrollbar-width:none}
+.filters button{flex:none;padding:7px 13px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:13.5px}
+.filters button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn{height:46px;border-radius:12px;background:var(--ink);color:#fff;font-weight:600;padding:0 18px;display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.btn svg{width:18px;height:18px}
+.mach{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px;overflow:hidden}
+.mach>button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 14px}
+.mi{width:44px;height:44px;border-radius:12px;background:var(--soft);color:var(--ink);display:grid;place-items:center;flex:none}
+.mi svg{width:26px;height:26px;stroke-width:1.5}
+.mach .body{display:none;padding:0 14px 14px;border-top:1px solid var(--line)}
+.mach.x2 .body{display:block}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:14px 0}
+.facts div{background:var(--card);padding:9px 10px}
+.facts b{display:block;font-size:16px;font-weight:600;white-space:nowrap}
+.facts span{font-size:11.5px;color:var(--mute)}
+.rep{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rep b{font-weight:500}
+.rep:last-of-type{border:0}
+.rep .c{margin-left:auto;font-weight:600;white-space:nowrap}
+.bar{height:3px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:#9a9a92}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.acts button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;font-weight:500;font-size:14px;color:var(--ink)}
+.acts .warn{color:var(--red)}
+.acts .pri{background:var(--ink);border-color:var(--ink);color:#fff}
+/* modale */
+.modal{position:absolute;inset:0;z-index:1000;background:#00000052;display:none;align-items:flex-end}
+.modal.on{display:flex}
+.mbox{background:var(--bg);width:100%;max-height:92%;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
+.mbox h3{font-size:21px;margin:0 0 14px}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.types button{border:1px solid var(--line);border-radius:12px;padding:9px 4px;font-size:12.5px;font-weight:500;display:flex;flex-direction:column;align-items:center;gap:5px;background:var(--card)}
+.types button .ic{width:30px;height:30px}
+.types button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.fld{display:block;margin-bottom:12px}
+.fld span{display:block;font-size:12.5px;color:var(--mute);font-weight:500;margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
+.fld textarea{height:72px;padding:10px 12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.calc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px;color:#3a3a36}
+.mfoot{display:flex;gap:8px;margin-top:8px}.mfoot .btn{flex:1;justify-content:center}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:#151515ee;color:#fff;padding:10px 16px;border-radius:10px;z-index:1100;font-size:14px;display:none;max-width:90%}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+
+/* ---- Andain : ajouts ---- */
+.brand{font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.01em}
+.selbar{position:absolute;left:10px;right:10px;bottom:70px;z-index:850;background:#151515f2;backdrop-filter:blur(14px);color:#fff;border-radius:16px;padding:10px 10px 10px 14px;display:none;align-items:center;gap:6px;flex-wrap:wrap;box-shadow:0 10px 30px #0004}
+.selbar.on{display:flex}
+.selbar .lab{flex:1 1 100%;font-size:13.5px;opacity:.85;margin-bottom:2px}
+.selbar button{background:#ffffff1f;border-radius:10px;padding:8px 11px;font-size:13.5px;font-weight:600;color:#fff}
+.selbar button.w{background:#fff;color:var(--ink)}
+.seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--soft);padding:3px;border-radius:11px;margin-bottom:14px}
+.seg button{padding:7px 2px;border-radius:8px;font-size:12px;font-weight:600;color:var(--mute);line-height:1.15}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0000001f}
+.seg i{display:block;width:8px;height:8px;border-radius:50%;margin:0 auto 3px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 11px 6px 6px;font-size:13.5px;font-weight:500}
+.chip.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.av{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:10.5px;font-weight:700;flex:none}
+.av.big{width:42px;height:42px;font-size:15px}
+.sec{font-size:12.5px;font-weight:600;color:var(--mute);margin:18px 0 8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
+.inl{display:flex;gap:8px;align-items:center}
+.inl input,.inl select{height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);width:100%}
+.tasrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.tasrow:last-child{border:0}
+.tasrow .c{margin-left:auto;font-weight:600}
+.tasrow button{color:var(--red);font-size:13px;padding:4px}
+.tas{position:relative;width:34px;height:30px}
+.tas svg{width:34px;height:30px;filter:drop-shadow(0 1px 2px #000a)}
+.tas b{position:absolute;right:-8px;top:-8px;background:#151515;color:#fff;font:600 10.5px var(--font);padding:2px 5px;border-radius:99px;border:1.5px solid #fff}
+.gps{width:16px;height:16px;border-radius:50%;background:#2f7cf6;border:3px solid #fff;box-shadow:0 0 0 1px #0003,0 2px 6px #0005}
+.day{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px;padding:10px 14px}
+.day.today{border-color:var(--ink)}
+.day h4{margin:0 0 4px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;text-transform:capitalize}
+.day h4 span{color:var(--mute);font-weight:500;text-transform:none}
+.job{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--line)}
+.job:first-of-type{border-top:0}
+.job .bar2{width:4px;align-self:stretch;border-radius:3px;flex:none}
+.job .t{font-weight:600;font-size:15px}
+.job .d{font-size:13px;color:var(--mute)}
+.job .avs{margin-left:auto;display:flex;gap:2px}
+.week{display:flex;align-items:center;justify-content:space-between;margin:14px 0 10px}
+.week b{font-weight:600}
+.week button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:18px}
+.wk{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px;overflow:hidden}
+.wk>button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 14px}
+.wk .body{display:none;padding:0 14px 14px;border-top:1px solid var(--line)}
+.wk.x2 .body{display:block}
+.code{font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em}
+.link{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--soft);font-size:13px;color:var(--mute)}
+.share{border-top:1px solid var(--line);padding:12px 0}
+.share:first-of-type{border:0}
+.share .acts a{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;font-weight:500;font-size:14px;color:var(--ink);text-decoration:none}
+.warnbox{background:#fff6e5;border:1px solid #f0dcae;border-radius:10px;padding:10px 12px;font-size:13px;color:#6b5320;margin-bottom:12px}
+.login{position:absolute;inset:0;z-index:1200;background:var(--bg);display:none;flex-direction:column;justify-content:center;padding:28px}
+.login.on{display:flex}
+.login h1{font-size:30px;margin:6px 0 4px}
+.login input{height:56px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:26px;text-align:center;letter-spacing:.4em;margin:22px 0 12px}
+.big{display:flex;gap:8px}
+.big button{flex:1;height:50px;border-radius:12px;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card)}
+.big button.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.big a{flex:1;height:50px;border-radius:12px;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--ink);text-decoration:none}
+.kpi.k2{grid-template-columns:repeat(2,minmax(0,1fr))}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <section class="view on" id="v-map">
+    <div id="map"></div>
+    <div class="top">
+      <div class="search" id="searchWrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Commune, lieu-dit, adresse…" autocomplete="off" aria-label="Rechercher un lieu">
+        <div class="sug" id="sug"></div>
+      </div>
+      <button class="fab" id="locate" aria-label="Ma position GPS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    </div>
+    <div class="side">
+      <button class="fab" id="layerBtn" aria-label="Changer de fond satellite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
+      <button class="fab" id="selBtn" aria-label="Sélectionner plusieurs parcelles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></button>
+      <button class="fab" id="fitBtn" aria-label="Recentrer sur les chantiers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="hint" id="hint" style="display:none"></div>
+    <div class="selbar" id="selbar"></div>
+
+    <div class="sheet" id="sheet" role="dialog" aria-label="Fiche parcelle">
+      <button class="grab" id="grab" aria-label="Agrandir ou réduire"><span></span></button>
+      <div class="sh-head">
+        <div style="flex:1"><h2 id="pName">Parcelle</h2><div class="meta" id="pMeta"></div></div>
+        <button class="x" id="rename" aria-label="Renommer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+        <button class="x" id="close" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="sh-body" id="shBody" style="padding-bottom:30px"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-plan"><div class="page" id="planPage"></div></section>
+  <section class="view" id="v-team"><div class="page" id="teamPage"></div></section>
+
+  <nav class="tabs" id="tabs"></nav>
+
+  <div class="login" id="login"></div>
+  <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+/* ================= utilitaires ================= */
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:d,minimumFractionDigits:d});
+const uid=()=>Math.random().toString(36).slice(2,9);
+const iso=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)};
+const TODAY=iso(new Date());
+const dLong=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+const dShort=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.k);toast.k=setTimeout(()=>t.style.display='none',2600)};
+const ini=w=>((w.prenom||'?')[0]+(w.nom||'')[0]||'').toUpperCase();
+const hash=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return(h>>>0).toString(36)};
+const COLORS=['#4a6b8c','#9a4a3f','#4f7a5a','#a8842e','#6b4f8c','#2f7f86','#8c4a6b','#5a5a52'];
+const STAT={afaire:['À faire','#f4f4f0'],planif:['Planifiée','#6f9bd1'],encours:['En cours','#e0a93b'],faite:['Faite','#6fbf73'],suspens:['En suspens','#9a9a92']};
+const TYPES_B=['Rondes','Grosses carrées','Petites bottes'];
+const CODES={BTH:'Blé tendre d\'hiver',BDH:'Blé dur',ORH:'Orge d\'hiver',ORP:'Orge de printemps',TTH:'Triticale',AVH:'Avoine',SGH:'Seigle',CZH:'Colza',MIS:'Maïs',TRN:'Tournesol',PPH:'Prairie permanente',PTR:'Prairie temporaire',LUZ:'Luzerne',FVL:'Féverole',PHI:'Pois'};
+const GROUPS={1:'Blé tendre',2:'Maïs',3:'Orge',4:'Autres céréales',5:'Colza',6:'Tournesol',8:'Protéagineux',16:'Fourrage',18:'Prairie permanente',19:'Prairie temporaire',28:'Divers'};
+const cult=pr=>CODES[pr.code_cultu]||GROUPS[+pr.code_group]||pr.code_cultu||'—';
+
+/* ================= stockage ================= */
+const KP='andain-patron-v1',KS='andain-sais-v1',KM='andain-mode';
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))}catch(e){}};
+let P=load(KP)||{ferme:'',code:'',parcels:{},workers:[]};
+let W=load(KS)||{me:null,ferme:'',missions:{}};
+const saveP=()=>put(KP,P),saveW=()=>put(KS,W);
+let MODE=(()=>{try{return localStorage.getItem(KM)}catch(e){return null}})()||'patron';
+const setMode=m=>{MODE=m;put(KM,m)};
+
+/* ================= liens de partage ================= */
+const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function pack(o){const u=new TextEncoder().encode(JSON.stringify(o));
+  if(window.CompressionStream){try{const b=await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();return'z'+b64e(new Uint8Array(b))}catch(e){}}
+  return'j'+b64e(u)}
+async function unpack(s){const u=b64d(s.slice(1));
+  const t=s[0]==='z'?await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():new TextDecoder().decode(u);return JSON.parse(t)}
+const BASE=()=>location.href.split('#')[0];
+const roundGeo=g=>{const r=a=>typeof a[0]==='number'?[+a[0].toFixed(6),+a[1].toFixed(6)]:a.map(r);return g?{type:g.type,coordinates:r(g.coordinates)}:null};
+const centerOf=g=>L.geoJSON(g).getBounds().getCenter();
+const itin=g=>{const c=centerOf(g);return`https://www.google.com/maps/dir/?api=1&destination=${c.lat.toFixed(6)},${c.lng.toFixed(6)}`};
+
+/* ================= carte ================= */
+const map=L.map('map',{zoomControl:false}).setView([46.6,2.4],6);
+const wmts=(layer,f)=>`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=normal&TILEMATRIXSET=PM&FORMAT=${f}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
+const bases=[L.tileLayer(wmts('ORTHOIMAGERY.ORTHOPHOTOS','image/jpeg'),{maxZoom:20,maxNativeZoom:19,attribution:'Orthophotos © IGN'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagerie © Esri'})];
+let baseI=0,tileErr=0;bases[0].addTo(map);
+bases[0].on('tileerror',()=>{if(++tileErr===6&&baseI===0){map.removeLayer(bases[0]);bases[1].addTo(map);baseI=1}});
+$('#layerBtn').onclick=()=>{map.removeLayer(bases[baseI]);baseI=1-baseI;bases[baseI].addTo(map);bases[baseI].bringToBack();toast(baseI?'Fond satellite Esri':'Orthophotos IGN')};
+const rpgRaster=L.tileLayer(wmts('LANDUSE.AGRICULTURE.LATEST','image/png'),{opacity:.45,maxZoom:20,maxNativeZoom:16,attribution:'RPG © IGN – ASP'}).addTo(map);
+const vec=L.layerGroup().addTo(map),tasLayer=L.layerGroup().addTo(map);
+const feats=new Map();let curId=null,selMode=false;const sel=new Set();let placeTas=null;
+
+const rec=id=>MODE==='patron'?P.parcels[id]:W.missions[id];
+function styleFor(id){const p=rec(id);
+  if(sel.has(id))return{color:'#fff',weight:3,opacity:1,fillColor:'#fff',fillOpacity:.38,dashArray:null};
+  if(!p)return{color:'#fff',weight:.8,opacity:.55,fillColor:'#fff',fillOpacity:.03,dashArray:null};
+  const st=MODE==='patron'?p.status:p.st;const c=STAT[st]?STAT[st][1]:'#fff';
+  return{color:id===curId?'#fff':c,weight:id===curId?3.5:2.2,opacity:1,fillColor:c,fillOpacity:id===curId?.4:.25,dashArray:st==='suspens'?'6 5':null}}
+const restyle=()=>feats.forEach((f,id)=>f.layer.setStyle(styleFor(id)));
+function setLabel(id){const f=feats.get(id);if(!f)return;const p=rec(id);f.layer.unbindTooltip();
+  if(p){const nm=MODE==='patron'?p.nom:p.n;const d=MODE==='patron'?p.date:p.d;f.layer.bindTooltip(esc(nm)+(d?' · '+new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''),{permanent:true,direction:'center',className:'lbl'})}}
+function addFeature(id,geo,props){if(feats.has(id))return;
+  const layer=L.geoJSON({type:'Feature',geometry:geo,properties:{}},{style:()=>styleFor(id)});
+  layer.on('click',e=>{L.DomEvent.stop(e);if(placeTas)return askTas(e.latlng);if(selMode&&MODE==='patron')return toggleSel(id);openSheet(id)});
+  feats.set(id,{layer,geo,props:props||{}});layer.addTo(vec);setLabel(id)}
+function swapIfNeeded(fc){const c=map.getCenter();const f0=fc.features[0];if(!f0)return;let p=f0.geometry.coordinates;while(typeof p[0]!=='number')p=p[0];
+  if(Math.abs(p[0]-c.lat)<1&&Math.abs(p[1]-c.lng)<1&&Math.abs(p[0]-c.lng)>1){const sw=a=>typeof a[0]==='number'?[a[1],a[0]]:a.map(sw);fc.features.forEach(f=>f.geometry.coordinates=sw(f.geometry.coordinates))}}
+let loading=false,lastKey='';
+async function loadRPG(){if(MODE!=='patron')return;
+  if(map.getZoom()<14){hint(selMode?'Zoomez pour sélectionner des parcelles':'Zoomez sur vos champs pour les sélectionner');return}
+  const b=map.getBounds().pad(.15),key=b.toBBoxString();if(loading||key===lastKey){hint();return}lastKey=key;loading=true;hint('Chargement des parcelles…');let ok=false;
+  try{const r=await fetch(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=RPG.LATEST:parcelles_graphiques&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326&COUNT=1500&BBOX=${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()},urn:ogc:def:crs:EPSG::4326`);
+    if(r.ok){const j=await r.json();if(j.features){swapIfNeeded(j);j.features.forEach(f=>{const pr=f.properties||{};addFeature(String(pr.id_parcel??f.id),f.geometry,pr)});ok=true}}}catch(e){}
+  loading=false;if(!ok){lastKey='';hint('Parcelles non chargées : ouvrez l\'appli dans Chrome ou Safari, en ligne');return}hint()}
+function hint(t){const h=$('#hint');if(placeTas)t='Touchez la carte à l\'endroit du tas';
+  h.style.display=t?'block':'none';h.textContent=t||''}
+map.on('moveend',()=>{clearTimeout(loadRPG.t);loadRPG.t=setTimeout(loadRPG,250)});
+map.on('click',e=>{if(placeTas)return askTas(e.latlng);if(!selMode)closeSheet()});
+const surfOf=id=>{const p=rec(id);if(p)return+(p.surface??p.s)||0;const f=feats.get(id);return f?+f.props.surf_parc||0:0};
+$('#fitBtn').onclick=()=>{const g=L.featureGroup();feats.forEach((f,id)=>{if(rec(id))g.addLayer(L.geoJSON(f.geo))});if(g.getLayers().length)map.fitBounds(g.getBounds().pad(.2),{maxZoom:17});else toast('Aucun chantier pour l\'instant')};
+
+/* recherche */
+let qT;$('#q').addEventListener('input',e=>{clearTimeout(qT);const v=e.target.value.trim();if(v.length<3){$('#sug').innerHTML='';return}
+  qT=setTimeout(async()=>{let j=null;try{j=await(await fetch(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(v)}&limit=5`)).json()}catch(e){try{j=await(await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(v)}&limit=5`)).json()}catch(e){}}
+    const fs=(j&&j.features)||[];$('#sug').innerHTML=fs.map((f,i)=>`<button data-i="${i}">${esc(f.properties.label)}</button>`).join('');
+    $$('#sug button').forEach(b=>b.onclick=()=>{const g=fs[+b.dataset.i].geometry.coordinates;map.setView([g[1],g[0]],16);$('#sug').innerHTML='';$('#q').blur()})},300)});
+
+/* GPS */
+let gpsMk=null,gpsAcc=null,gpsPos=null,watchId=null,follow=true;
+function startGPS(center){if(!navigator.geolocation){toast('GPS non disponible sur cet appareil');return}
+  if(watchId!==null){if(gpsPos)map.setView(gpsPos,Math.max(map.getZoom(),16));return}
+  follow=!!center;
+  watchId=navigator.geolocation.watchPosition(p=>{gpsPos=L.latLng(p.coords.latitude,p.coords.longitude);
+    if(!gpsMk){gpsMk=L.marker(gpsPos,{icon:L.divIcon({className:'',html:'<div class="gps"></div>',iconSize:[16,16]}),zIndexOffset:1000}).addTo(map);gpsAcc=L.circle(gpsPos,{radius:p.coords.accuracy,color:'#2f7cf6',weight:1,fillOpacity:.1}).addTo(map)}
+    else{gpsMk.setLatLng(gpsPos);gpsAcc.setLatLng(gpsPos).setRadius(p.coords.accuracy)}
+    if(follow){map.setView(gpsPos,Math.max(map.getZoom(),16));follow=false}
+    if(curId)renderSheet()},
+   err=>{watchId=null;toast(location.protocol==='file:'?'GPS bloqué : l\'appli doit être ouverte depuis son lien en ligne (https)':'Position refusée ou indisponible')},{enableHighAccuracy:true,maximumAge:5000,timeout:15000})}
+$('#locate').onclick=()=>startGPS(true);
+const distTo=id=>{const f=feats.get(id);if(!gpsPos||!f)return'';const d=gpsPos.distanceTo(centerOf(f.geo));return d<1000?`à ${fmt(d)} m`:`à ${fmt(d/1000,1)} km`};
+
+/* tas de bottes */
+const TAS_SVG='<svg viewBox="0 0 34 30"><g stroke="#3a2a10" stroke-width="1.2"><circle cx="9" cy="21" r="7.5" fill="#e3c070"/><circle cx="25" cy="21" r="7.5" fill="#e3c070"/><circle cx="17" cy="9" r="7.5" fill="#efcf86"/></g><g fill="none" stroke="#9a7a35" stroke-width="1"><circle cx="9" cy="21" r="3.5"/><circle cx="25" cy="21" r="3.5"/><circle cx="17" cy="9" r="3.5"/></g></svg>';
+function tasOf(id){const p=rec(id);return p?(p.tas||[]):[]}
+function renderTas(){tasLayer.clearLayers();const src=MODE==='patron'?P.parcels:W.missions;
+  Object.entries(src).forEach(([id,p])=>(p.tas||[]).forEach(t=>{const m=L.marker([t.lat,t.lng],{icon:L.divIcon({className:'',html:`<div class="tas">${TAS_SVG}<b>${fmt(t.n)}</b></div>`,iconSize:[34,30],iconAnchor:[17,15]})}).addTo(tasLayer);
+    m.on('click',e=>{L.DomEvent.stop(e);editTas(id,t.id)})}))}
+function startTas(id){placeTas=id;closeSheet(true);hint();toast('Touchez la carte à l\'endroit du tas')}
+function askTas(ll){const id=placeTas;placeTas=null;hint();
+  modal('Nouveau tas',`${fld('tN','Nombre de bottes dans ce tas','','number','inputmode="numeric" autofocus')}${fld('tNote','Note (accès, bâche…)','')}`,()=>{
+    const n=parseInt($('#tN').value,10);if(!n){toast('Indiquez le nombre de bottes');return false}
+    const p=rec(id);p.tas=p.tas||[];p.tas.push({id:uid(),lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),n,note:$('#tNote').value.trim(),by:MODE==='patron'?'patron':W.me.id});
+    syncBottes(p);save();renderTas();openSheet(id);toast('Tas ajouté')},'Ajouter',()=>openSheet(id))}
+function editTas(id,tid){const p=rec(id),t=(p.tas||[]).find(x=>x.id===tid);if(!t)return;
+  modal('Tas de bottes',`${fld('tN','Nombre de bottes',t.n,'number')}${fld('tNote','Note',t.note||'')}<div class="acts"><a class="btn alt" style="text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}" target="_blank" rel="noopener">Itinéraire vers ce tas</a><button id="tDel" class="warn">Supprimer le tas</button></div>`,()=>{
+    t.n=parseInt($('#tN').value,10)||t.n;t.note=$('#tNote').value.trim();syncBottes(p);save();renderTas();if(curId===id)renderSheet()});
+  $('#tDel').onclick=()=>{p.tas=p.tas.filter(x=>x.id!==tid);syncBottes(p);save();renderTas();$('#modal').classList.remove('on');if(curId===id)renderSheet()}}
+function syncBottes(p){const s=(p.tas||[]).reduce((a,t)=>a+t.n,0);if(MODE==='patron'){if(s>(p.bottes||0))p.bottes=s}else if(s>(p.b||0))p.b=s}
+const save=()=>MODE==='patron'?saveP():saveW();
+
+/* ================= modale ================= */
+const fld=(id,label,val='',type='text',extra='')=>`<label class="fld"><span>${label}</span><input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
+function modal(title,html,onOk,okLabel='Enregistrer',onCancel){$('#mbox').innerHTML=`<h3>${esc(title)}</h3>${html}${onOk?`<div class="mfoot"><button class="btn alt" id="mCancel">Annuler</button><button class="btn" id="mOk">${esc(okLabel)}</button></div>`:'<div class="mfoot"><button class="btn alt" id="mCancel">Fermer</button></div>'}`;
+  $('#modal').classList.add('on');$('#mCancel').onclick=()=>{$('#modal').classList.remove('on');onCancel&&onCancel()};
+  if(onOk)$('#mOk').onclick=()=>{if(onOk()!==false)$('#modal').classList.remove('on')};const a=$('#mbox [autofocus]');if(a)setTimeout(()=>a.focus(),60)}
+const confirmBox=(msg,ok,extra='')=>modal(msg,`<p style="color:var(--mute);margin:0 0 12px">${esc(extra)}</p>`,ok,'Confirmer');
+$('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').classList.remove('on')};
+
+/* ================= fiche parcelle ================= */
+function openSheet(id){curId=id;restyle();const f=feats.get(id);
+  if(f){const pt=map.latLngToContainerPoint(centerOf(f.geo));if(pt.y>map.getSize().y*.38)map.panTo(map.containerPointToLatLng([pt.x,pt.y+map.getSize().y*.26]))}
+  $('#sheet').classList.add('open');$('#app').classList.add('sheet-on');renderSheet()}
+function closeSheet(keep){$('#sheet').classList.remove('open','full');$('#app').classList.remove('sheet-on');if(!keep){curId=null;restyle()}}
+$('#close').onclick=()=>closeSheet();$('#grab').onclick=()=>$('#sheet').classList.toggle('full');
+$('#rename').onclick=()=>{const p=P.parcels[curId];if(!p)return;modal('Renommer',fld('rn','Nom de la parcelle',p.nom),()=>{p.nom=$('#rn').value.trim()||p.nom;saveP();setLabel(curId);renderSheet();refresh()})};
+function renderSheet(){if(!curId)return;MODE==='patron'?sheetPatron():sheetSais()}
+
+function newChantier(id){if(P.parcels[id])return P.parcels[id];const f=feats.get(id),pr=f?f.props:{};
+  const p={id,nom:'Parcelle '+(Object.keys(P.parcels).length+1),surface:+pr.surf_parc||0,cult:cult(pr),geo:roundGeo(f&&f.geo),status:'afaire',date:'',team:[],note:'',bottes:null,type:'Rondes',tas:[],created:TODAY};
+  P.parcels[id]=p;setLabel(id);return p}
+function sheetPatron(){const id=curId,p=P.parcels[id],f=feats.get(id),pr=f?f.props:{};
+  $('#rename').style.display=p?'grid':'none';
+  if(!p){$('#pName').textContent='Parcelle du registre';$('#pMeta').textContent=`${fmt(+pr.surf_parc||0,2)} ha · ${cult(pr)}`;
+    $('#shBody').innerHTML=`<div class="empty"><b>Pas encore dans vos chantiers</b><br>Ajoutez-la pour la planifier et la confier à un saisonnier.<br><button id="adC">Ajouter aux chantiers</button><button id="adP">Ajouter et planifier</button></div>`;
+    $('#adC').onclick=()=>{newChantier(id);saveP();restyle();renderSheet();refresh()};
+    $('#adP').onclick=()=>{newChantier(id);saveP();restyle();planModal([id])};return}
+  $('#pName').textContent=p.nom;$('#pMeta').textContent=`${fmt(p.surface,2)} ha · ${p.cult}${gpsPos?' · '+distTo(id):''}`;
+  const bha=p.bottes&&p.surface?` · ${fmt(p.bottes/p.surface,1)} bottes/ha`:'';
+  $('#shBody').innerHTML=`
+   <div class="seg">${Object.entries(STAT).map(([k,v])=>`<button data-s="${k}" class="${p.status===k?'on':''}"><i style="background:${v[1]};border:1px solid #0002"></i>${v[0]}</button>`).join('')}</div>
+   ${p.status==='suspens'?'<div class="warnbox">En suspens : visible par vous seul. Elle n\'est jamais envoyée aux saisonniers.</div>':''}
+   <label class="fld"><span>Date de pressage</span><input type="date" id="pDate" value="${esc(p.date)}"></label>
+   <div class="sec" style="margin-top:4px">Équipe</div>
+   <div class="chips">${P.workers.map(w=>`<button class="chip ${p.team.includes(w.id)?'on':''}" data-w="${w.id}"><span class="av" style="background:${w.color}">${esc(ini(w))}</span>${esc(w.prenom)}</button>`).join('')||'<span class="meta">Aucun saisonnier : créez-les dans l\'onglet Équipe.</span>'}</div>
+   <div class="sec">Résultat</div>
+   <div class="inl" style="margin-bottom:6px"><input type="number" id="pB" inputmode="numeric" placeholder="Nombre de bottes" value="${p.bottes??''}" aria-label="Nombre de bottes"><select id="pT" aria-label="Type de bottes">${TYPES_B.map(t=>`<option ${t===p.type?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div class="meta" style="margin-bottom:12px">${p.done?`Terminée le ${dShort(p.done.date)}${p.done.by?' par '+esc(p.done.by):''}`:''}${bha}</div>
+   <div class="sec">Tas de bottes (${tasOf(id).length})</div>
+   <div class="box" style="padding:4px 14px">${tasOf(id).map(t=>`<div class="tasrow"><span style="width:26px">${TAS_SVG.replace('<svg','<svg width="26" height="22"')}</span><div>${t.note?esc(t.note):'Tas'}<div class="meta">${t.by==='patron'?'posé par vous':'posé par '+esc((P.workers.find(w=>w.id===t.by)||{}).prenom||'saisonnier')}</div></div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">Modifier</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Aucun tas posé.</div>'}</div>
+   <div class="acts" style="margin-bottom:14px"><button id="pTas">+ Poser un tas sur la carte</button></div>
+   <label class="fld"><span>Consignes pour l'équipe</span><textarea id="pNote" placeholder="Accès par le chemin du bois, attention fossé…">${esc(p.note)}</textarea></label>
+   <div class="acts"><button class="pri" id="pShare">Partager aux saisonniers</button><a class="btn alt" style="height:auto;padding:8px 12px;font-size:14px;border-radius:10px;text-decoration:none" href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a><button class="warn" id="pDel">Retirer des chantiers</button></div>`;
+  $$('#shBody [data-s]').forEach(b=>b.onclick=()=>{p.status=b.dataset.s;if(p.status==='faite'&&!p.done)p.done={date:TODAY,by:'patron'};if(p.status!=='faite')p.done=null;saveP();restyle();renderSheet();refresh()});
+  $('#pDate').onchange=e=>{p.date=e.target.value;if(p.date&&p.status==='afaire')p.status='planif';saveP();setLabel(id);restyle();renderSheet();refresh()};
+  $$('#shBody [data-w]').forEach(b=>b.onclick=()=>{const w=b.dataset.w;p.team=p.team.includes(w)?p.team.filter(x=>x!==w):[...p.team,w];saveP();renderSheet();refresh()});
+  $('#pB').onchange=e=>{p.bottes=e.target.value===''?null:+e.target.value;saveP();renderSheet();refresh()};
+  $('#pT').onchange=e=>{p.type=e.target.value;saveP()};
+  $('#pNote').onchange=e=>{p.note=e.target.value;saveP()};
+  $$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(id,b.dataset.t));
+  $('#pTas').onclick=()=>startTas(id);
+  $('#pShare').onclick=()=>shareModal([id]);
+  $('#pDel').onclick=()=>confirmBox(`Retirer « ${p.nom} » des chantiers ?`,()=>{delete P.parcels[id];saveP();setLabel(id);closeSheet();renderTas();refresh()},'Sa date, son équipe, ses bottes et ses tas seront supprimés.')}
+
+/* ================= sélection multiple (patron) ================= */
+function toggleSel(id){sel.has(id)?sel.delete(id):sel.add(id);restyle();selbar();hint()}
+function setSel(on){selMode=on;$('#selBtn').classList.toggle('on',on);if(!on){sel.clear();restyle()}else{closeSheet();if(map.getZoom()<14)toast('Zoomez sur vos champs puis touchez les parcelles')}selbar();hint()}
+$('#selBtn').onclick=()=>{if(MODE==='patron')setSel(!selMode)};
+function selbar(){const b=$('#selbar');if(!selMode){b.classList.remove('on');return}b.classList.add('on');
+  b.innerHTML=`<div class="lab">${sel.size?`${sel.size} parcelle${sel.size>1?'s':''} · ${fmt([...sel].reduce((a,id)=>a+surfOf(id),0),1)} ha`:'Touchez les parcelles à regrouper'}</div>
+   <button class="w" id="sPlan">Planifier</button><button id="sShare">Partager</button><button id="sSusp">En suspens</button><button id="sAdd">Ajouter</button><button id="sX">Terminer</button>`;
+  const need=()=>{if(!sel.size){toast('Sélectionnez au moins une parcelle');return null}const ids=[...sel];ids.forEach(newChantier);saveP();return ids};
+  $('#sPlan').onclick=()=>{const ids=need();if(ids)planModal(ids)};
+  $('#sShare').onclick=()=>{const ids=need();if(ids)shareModal(ids)};
+  $('#sSusp').onclick=()=>{const ids=need();if(!ids)return;ids.forEach(id=>P.parcels[id].status='suspens');saveP();toast(ids.length+' en suspens (visibles par vous seul)');setSel(false);refresh()};
+  $('#sAdd').onclick=()=>{const ids=need();if(!ids)return;toast(ids.length+' ajoutée(s) aux chantiers');setSel(false);refresh()};
+  $('#sX').onclick=()=>setSel(false)}
+function planModal(ids){const ps=ids.map(id=>P.parcels[id]);const d0=ps[0].date||TODAY;const team=new Set(ps.flatMap(p=>p.team));
+  modal(`Planifier ${ids.length>1?ids.length+' parcelles':'« '+ps[0].nom+' »'}`,`<div class="meta" style="margin:-8px 0 12px">${fmt(ps.reduce((a,p)=>a+p.surface,0),1)} ha</div>${fld('plD','Jour de pressage',d0,'date')}
+   <div class="sec" style="margin-top:0">Saisonniers</div><div class="chips" id="plT">${P.workers.map(w=>`<button class="chip ${team.has(w.id)?'on':''}" data-w="${w.id}"><span class="av" style="background:${w.color}">${esc(ini(w))}</span>${esc(w.prenom)} ${esc(w.nom)}</button>`).join('')||'<span class="meta">Aucun saisonnier pour l\'instant (onglet Équipe).</span>'}</div>`,()=>{
+    const d=$('#plD').value;const t=$$('#plT .chip.on').map(b=>b.dataset.w);
+    ps.forEach(p=>{p.date=d;p.team=t;if(p.status==='afaire'||p.status==='suspens')p.status='planif'});saveP();ps.forEach(p=>setLabel(p.id));
+    setSel(false);restyle();refresh();if(curId)renderSheet();toast(`Planifié le ${dShort(d)}`)},'Planifier');
+  $$('#plT .chip').forEach(b=>b.onclick=()=>b.classList.toggle('on'))}
+
+/* ================= partage ================= */
+async function shareModal(ids,onlyW){
+  if(!P.workers.length){modal('Aucun saisonnier','<p class="meta">Créez d\'abord le profil de vos saisonniers dans l\'onglet Équipe : chacun reçoit un identifiant et un code.</p>');return}
+  const ps=ids.map(id=>P.parcels[id]).filter(Boolean);const susp=ps.filter(p=>p.status==='suspens');const ok=ps.filter(p=>p.status!=='suspens');
+  if(!ok.length){modal('Rien à partager','<p class="meta">Ces parcelles sont en suspens : elles restent visibles par vous seul.</p>');return}
+  const pre=new Set(onlyW?[onlyW]:ok.flatMap(p=>p.team));
+  modal('Partager aux saisonniers',`<div class="meta" style="margin:-8px 0 12px">${ok.length} parcelle${ok.length>1?'s':''} · ${fmt(ok.reduce((a,p)=>a+p.surface,0),1)} ha${susp.length?` · ${susp.length} en suspens non partagée${susp.length>1?'s':''}`:''}</div>
+    <div class="chips" id="shW">${P.workers.map(w=>`<button class="chip ${pre.has(w.id)?'on':''}" data-w="${w.id}"><span class="av" style="background:${w.color}">${esc(ini(w))}</span>${esc(w.prenom)} ${esc(w.nom)}</button>`).join('')}</div>`,()=>{
+      const ws=$$('#shW .chip.on').map(b=>P.workers.find(w=>w.id===b.dataset.w));if(!ws.length){toast('Choisissez au moins un saisonnier');return false}
+      (async()=>{
+      ws.forEach(w=>ok.forEach(p=>{if(!p.team.includes(w.id))p.team.push(w.id);if(p.status==='afaire')p.status='planif'}));saveP();restyle();refresh();
+      const links=[];for(const w of ws){const mine=ok;links.push({w,url:BASE()+'#m='+await pack({t:'m',f:P.ferme||'',at:Date.now(),w:{id:w.id,p:w.prenom,n:w.nom,h:w.pinH},ps:mine.map(p=>({i:p.id,n:p.nom,s:+p.surface.toFixed(2),c:p.cult,d:p.date,no:p.note,st:p.status,g:p.geo}))})})}
+      showLinks(links,ok)})()},'Créer les liens');
+  $$('#shW .chip').forEach(b=>b.onclick=()=>b.classList.toggle('on'))}
+function showLinks(links,ps){setTimeout(()=>{
+  const off=location.protocol==='file:';
+  modal('Liens à envoyer',`${off?'<div class="warnbox">L\'appli est ouverte depuis un fichier sur cet ordinateur : le lien ne s\'ouvrira pas sur le téléphone du saisonnier. Mettez d\'abord l\'appli en ligne (voir l\'onglet Équipe › Réglages).</div>':''}
+    ${links.map((l,i)=>{const msg=`Bonjour ${l.w.prenom}, voici ${ps.length>1?'tes parcelles':'ta parcelle'} à presser${ps[0].date?' ('+dShort(ps[0].date)+')':''}. Ouvre ce lien et entre ton code : ${l.url}`;
+      return`<div class="share"><div class="inl" style="margin-bottom:8px"><span class="av big" style="background:${l.w.color}">${esc(ini(l.w))}</span><div><b>${esc(l.w.prenom)} ${esc(l.w.nom)}</b><div class="meta">Identifiant <span class="code">${esc(l.w.code)}</span> · code ${esc(l.w.pin)}</div></div></div>
+       <input class="link" readonly value="${esc(l.url)}" aria-label="Lien"><div class="acts"><button data-cp="${i}">Copier le lien</button><a href="https://wa.me/${esc((l.w.tel||'').replace(/\D/g,'').replace(/^0/,'33'))}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><a href="sms:${esc(l.w.tel||'')}?&body=${encodeURIComponent(msg)}">SMS</a></div></div>`}).join('')}
+    <p class="note">Le code n'est pas dans le message : donnez-le de vive voix au saisonnier la première fois.</p>`);
+  $$('#mbox [data-cp]').forEach(b=>b.onclick=async()=>{const u=links[+b.dataset.cp].url;try{await navigator.clipboard.writeText(u);toast('Lien copié')}catch(e){const i=b.closest('.share').querySelector('.link');i.select();toast('Sélectionnez puis copiez le lien')}})},50)}
+
+/* rapport saisonnier -> patron */
+async function importReport(r){const w=P.workers.find(x=>x.id===r.w);const name=w?w.prenom+' '+w.nom:(r.wn||'saisonnier');
+  const known=r.ps.filter(x=>P.parcels[x.i]);const tot=r.ps.reduce((a,x)=>a+(x.b||0),0);
+  confirmBox(`Rapport de ${name}`,()=>{known.forEach(x=>{const p=P.parcels[x.i];
+      if(x.st==='faite'){p.status='faite';p.done={date:x.dd||TODAY,by:w?w.prenom:name}}else if(x.st==='encours'&&p.status!=='faite')p.status='encours';
+      if(x.b!=null)p.bottes=x.b;if(x.ty)p.type=x.ty;
+      p.tas=(p.tas||[]).filter(t=>t.by!==r.w).concat((x.tas||[]).map(t=>({id:uid(),lat:t[0],lng:t[1],n:t[2],note:t[3]||'',by:r.w})))});
+    saveP();restyle();renderTas();refresh();toast('Rapport importé')},
+    `${known.length} parcelle${known.length>1?'s':''} · ${fmt(tot)} bottes · envoyé ${new Date(r.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}.${known.length<r.ps.length?' Certaines parcelles ne sont plus dans vos chantiers et seront ignorées.':''}`)}
+
+/* ================= planning (patron) ================= */
+let wkOff=0;
+function refresh(){if(MODE==='patron'){if($('#v-plan').classList.contains('on'))renderPlan();if($('#v-team').classList.contains('on'))renderTeam()}else{if($('#v-plan').classList.contains('on'))renderMine();if($('#v-team').classList.contains('on'))renderProfil()}legend()}
+function jobRow(p){const c=STAT[p.status][1];const ws=p.team.map(id=>P.workers.find(w=>w.id===id)).filter(Boolean);
+  return`<button class="job" data-go="${esc(p.id)}"><span class="bar2" style="background:${c};border:1px solid #0001"></span><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,1)} ha · ${STAT[p.status][0]}${p.bottes?' · '+fmt(p.bottes)+' bottes':''}${p.date&&p.status==='afaire'?'':''}</div></div><span class="avs">${ws.map(w=>`<span class="av" style="background:${w.color}" title="${esc(w.prenom)}">${esc(ini(w))}</span>`).join('')}</span></button>`}
+function renderPlan(){const ps=Object.values(P.parcels);const d=new Date();const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7)+wkOff*7);
+  const days=[...Array(7)].map((_,i)=>{const x=new Date(mon);x.setDate(mon.getDate()+i);return iso(x)});
+  const inW=ps.filter(p=>p.status!=='suspens'&&days.includes(p.date));
+  const todo=ps.filter(p=>p.status==='afaire'||(p.status!=='suspens'&&p.status!=='faite'&&!p.date));const susp=ps.filter(p=>p.status==='suspens');const done=ps.filter(p=>p.status==='faite');
+  const late=ps.filter(p=>p.date&&p.date<TODAY&&(p.status==='planif'||p.status==='encours'));
+  $('#planPage').innerHTML=`<div class="brand">${esc(P.ferme||'Andain')}</div><h1>Planning</h1>
+   <div class="kpi"><div><b>${fmt(inW.reduce((a,p)=>a+p.surface,0),1)} ha</b><span>cette semaine</span></div><div><b>${done.length}/${ps.filter(p=>p.status!=='suspens').length}</b><span>parcelles faites</span></div><div><b>${fmt(ps.reduce((a,p)=>a+(p.bottes||0),0))}</b><span>bottes pressées</span></div></div>
+   <div class="acts" style="margin:0 0 4px"><button class="pri" id="goSel">+ Sélectionner des parcelles sur la carte</button></div>
+   <div class="week"><button id="wP" aria-label="Semaine précédente">‹</button><b>Semaine du ${new Date(days[0]+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}</b><button id="wN" aria-label="Semaine suivante">›</button></div>
+   ${days.map(dd=>{const js=inW.filter(p=>p.date===dd);return`<div class="day ${dd===TODAY?'today':''}"><h4>${dLong(dd)}<span>${js.length?fmt(js.reduce((a,p)=>a+p.surface,0),1)+' ha':''}</span></h4>${js.map(jobRow).join('')||'<div class="meta">—</div>'}</div>`}).join('')}
+   ${late.length?`<div class="sec">En retard</div><div class="day">${late.map(jobRow).join('')}</div>`:''}
+   <div class="sec">À planifier (${todo.length})</div><div class="day">${todo.map(jobRow).join('')||'<div class="meta">Rien en attente.</div>'}</div>
+   <div class="sec">En suspens · visible par vous seul (${susp.length})</div><div class="day">${susp.map(jobRow).join('')||'<div class="meta">Aucune parcelle en suspens.</div>'}</div>
+   <div class="sec">Faites (${done.length})</div><div class="day">${done.sort((a,b)=>(b.done?.date||'').localeCompare(a.done?.date||'')).map(jobRow).join('')||'<div class="meta">Aucune pour l\'instant.</div>'}</div>`;
+  $('#wP').onclick=()=>{wkOff--;renderPlan()};$('#wN').onclick=()=>{wkOff++;renderPlan()};
+  $('#goSel').onclick=()=>{show('map');setSel(true);$('#fitBtn').click()};
+  $$('#planPage [data-go]').forEach(b=>b.onclick=()=>goParcel(b.dataset.go))}
+function goParcel(id){show('map');const f=feats.get(id);if(f)map.fitBounds(L.geoJSON(f.geo).getBounds(),{maxZoom:16});setTimeout(()=>openSheet(id),300)}
+
+/* ================= équipe (patron) ================= */
+let wOpen=null;
+function renderTeam(){const ps=Object.values(P.parcels);
+  $('#teamPage').innerHTML=`<div class="brand">${esc(P.ferme||'Andain')}</div><h1>Équipe</h1>
+   <div class="kpi"><div><b>${P.workers.length}</b><span>saisonniers</span></div><div><b>${ps.filter(p=>p.status==='faite').length}</b><span>parcelles faites</span></div><div><b>${fmt(ps.reduce((a,p)=>a+(p.bottes||0),0))}</b><span>bottes</span></div></div>
+   <div class="acts" style="margin:0 0 14px"><button class="pri" id="addW">+ Nouveau saisonnier</button><button id="impR">Importer un rapport</button></div>
+   ${P.workers.map(w=>{const mine=ps.filter(p=>p.team.includes(w.id));const open=mine.filter(p=>p.status==='planif'||p.status==='encours');const fait=mine.filter(p=>p.status==='faite');
+     return`<div class="wk ${wOpen===w.id?'x2':''}" data-id="${w.id}"><button><span class="av big" style="background:${w.color}">${esc(ini(w))}</span><div><div style="font-weight:600;font-size:16px">${esc(w.prenom)} ${esc(w.nom)}</div><div class="meta"><span class="code">${esc(w.code)}</span> · ${open.length} à faire · ${fait.length} faite${fait.length>1?'s':''}</div></div><div style="margin-left:auto;text-align:right;font-weight:600">${fmt(fait.reduce((a,p)=>a+(p.bottes||0),0))}<div class="meta" style="font-weight:400">bottes</div></div></button>
+     <div class="body"><div class="facts"><div><b class="code">${esc(w.code)}</b><span>identifiant</span></div><div><b class="code">${esc(w.pin)}</b><span>code secret</span></div><div><b>${esc(w.tel||'—')}</b><span>téléphone</span></div></div>
+     ${open.length?`<div class="sec" style="margin-top:0">À faire</div>${open.map(jobRow).join('')}`:'<div class="meta">Aucune parcelle en cours pour lui.</div>'}
+     <div class="acts"><button class="pri" data-sh="${w.id}">Envoyer ses parcelles</button><button data-as="${w.id}">Voir son interface</button><button data-ed="${w.id}">Modifier</button><button class="warn" data-del="${w.id}">Supprimer</button></div></div></div>`}).join('')||'<div class="empty"><b>Aucun saisonnier.</b><br>Créez un profil par personne : l\'appli lui attribue un identifiant et un code à 4 chiffres.</div>'}
+   <div class="sec">Réglages</div>
+   <div class="box"><label class="fld"><span>Nom de l'entreprise (affiché aux saisonniers)</span><input id="fFerme" value="${esc(P.ferme)}" placeholder="ex. Pressage Martin"></label>
+    <label class="fld" style="margin:0"><span>Code patron (protège l'interface patron sur un téléphone partagé)</span><input id="fCode" inputmode="numeric" value="${esc(P.code)}" placeholder="optionnel"></label></div>
+   <div class="box"><b style="font-weight:600">Mettre l'appli en ligne</b><p class="meta" style="margin:4px 0 0">Pour que les liens et le GPS marchent sur les téléphones, l'appli doit avoir une adresse web : glissez ce fichier, renommé <span class="code">index.html</span>, sur app.netlify.com/drop. Partagez ensuite depuis cette adresse.</p></div>
+   <div class="acts"><button id="bkS">Sauvegarder dans un fichier</button><button id="bkL">Restaurer une sauvegarde</button><input type="file" id="bkF" accept=".json" hidden></div>`;
+  $('#addW').onclick=()=>workerForm();$('#impR').onclick=()=>modal('Importer un rapport',`<label class="fld"><span>Collez le lien reçu du saisonnier</span><textarea id="rL" placeholder="https://…#r=…"></textarea></label>`,()=>{const v=$('#rL').value.trim();const m=v.match(/#r=([A-Za-z0-9_\-]+)/);if(!m){toast('Lien de rapport non reconnu');return false}unpack(m[1]).then(r=>setTimeout(()=>importReport(r),50)).catch(()=>toast('Lien illisible'))},'Importer');
+  $$('#teamPage .wk>button').forEach(b=>b.onclick=()=>{const id=b.parentNode.dataset.id;wOpen=wOpen===id?null:id;renderTeam()});
+  $$('#teamPage [data-go]').forEach(b=>b.onclick=()=>goParcel(b.dataset.go));
+  $$('#teamPage [data-sh]').forEach(b=>b.onclick=()=>{const ids=Object.values(P.parcels).filter(p=>p.team.includes(b.dataset.sh)&&(p.status==='planif'||p.status==='encours')).map(p=>p.id);if(!ids.length)return toast('Aucune parcelle planifiée pour lui');shareModal(ids,b.dataset.sh)});
+  $$('#teamPage [data-as]').forEach(b=>b.onclick=async()=>{const w=P.workers.find(x=>x.id===b.dataset.as);const ok=Object.values(P.parcels).filter(p=>p.team.includes(w.id)&&p.status!=='suspens');
+    const s=await pack({t:'m',f:P.ferme,at:Date.now(),w:{id:w.id,p:w.prenom,n:w.nom,h:w.pinH},ps:ok.map(p=>({i:p.id,n:p.nom,s:+p.surface.toFixed(2),c:p.cult,d:p.date,no:p.note,st:p.status,g:p.geo}))});location.hash='m='+s});
+  $$('#teamPage [data-ed]').forEach(b=>b.onclick=()=>workerForm(P.workers.find(w=>w.id===b.dataset.ed)));
+  $$('#teamPage [data-del]').forEach(b=>b.onclick=()=>{const w=P.workers.find(x=>x.id===b.dataset.del);confirmBox(`Supprimer ${w.prenom} ${w.nom} ?`,()=>{P.workers=P.workers.filter(x=>x.id!==w.id);Object.values(P.parcels).forEach(p=>p.team=p.team.filter(x=>x!==w.id));saveP();renderTeam()},'Son ancien lien ne sera plus reconnu.')});
+  $('#fFerme').onchange=e=>{P.ferme=e.target.value.trim();saveP()};$('#fCode').onchange=e=>{P.code=e.target.value.trim();saveP();toast(P.code?'Code patron enregistré':'Code patron retiré')};
+  $('#bkS').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'andain',date:new Date().toISOString(),data:P})],{type:'application/json'}));a.download=`sauvegarde-andain-${TODAY}.json`;document.body.appendChild(a);a.click();a.remove();toast('Sauvegarde téléchargée')};
+  $('#bkL').onclick=()=>$('#bkF').click();$('#bkF').onchange=e=>{const f=e.target.files[0];f&&f.text().then(t=>{try{const j=JSON.parse(t);if(!j.data||!j.data.parcels)throw 0;confirmBox('Restaurer cette sauvegarde ?',()=>{P=j.data;saveP();location.reload()},'Elle remplacera les données actuelles.')}catch(x){toast('Fichier non reconnu')}})}}
+function workerForm(w){const e=w||{};
+  modal(w?'Modifier le saisonnier':'Nouveau saisonnier',`<div class="two">${fld('wP','Prénom',e.prenom||'')}${fld('wN','Nom',e.nom||'')}</div>${fld('wT','Téléphone portable',e.tel||'','tel','placeholder="06 12 34 56 78"')}${w?fld('wPin','Code secret (4 chiffres)',e.pin,'text','inputmode="numeric" maxlength="4"'):'<p class="meta">Un identifiant et un code secret à 4 chiffres seront créés automatiquement.</p>'}`,()=>{
+    const prenom=$('#wP').value.trim(),nom=$('#wN').value.trim();if(!prenom){toast('Prénom obligatoire');return false}
+    if(w){w.prenom=prenom;w.nom=nom;w.tel=$('#wT').value.trim();const pin=$('#wPin').value.trim();if(/^\d{4}$/.test(pin)){w.pin=pin;w.pinH=hash(w.id+':'+pin)}}
+    else{const id=uid();const pin=String(Math.floor(1000+Math.random()*9000));const code=(prenom.normalize('NFD').replace(/[^A-Za-z]/g,'').slice(0,3)||'SAI').toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase();
+      P.workers.push({id,prenom,nom,tel:$('#wT').value.trim(),pin,pinH:hash(id+':'+pin),code,color:COLORS[P.workers.length%COLORS.length]});wOpen=id;
+      setTimeout(()=>toast(`${prenom} créé · code ${pin}`),50)}
+    saveP();renderTeam()})}
+
+/* ================= interface saisonnier ================= */
+let pending=null;
+async function receiveMission(m){pending=m;const known=W.me&&W.me.id===m.w.id;if(known)return acceptMission();showLogin()}
+function showLogin(){const m=pending;const L2=$('#login');L2.classList.add('on');
+  L2.innerHTML=`<div class="brand">${esc(m.f||'Andain')} · pressage</div><h1>Bonjour ${esc(m.w.p)}</h1><p class="meta" style="margin:0">${m.ps.length} parcelle${m.ps.length>1?'s':''} à presser vous attend${m.ps.length>1?'ent':''}. Entrez le code à 4 chiffres donné par votre patron.</p>
+   <input id="pin" inputmode="numeric" maxlength="4" autocomplete="one-time-code" aria-label="Code secret">
+   <div class="big"><button class="pri" id="pinOk">Valider</button></div>${W.me&&W.me.id!==m.w.id?`<p class="note">Ce téléphone est actuellement au nom de ${esc(W.me.prenom)} : valider le remplacera.</p>`:''}
+   <p class="note">Ce lien ne vous est pas destiné ? <button id="pinNo" style="text-decoration:underline;color:var(--mute);font-size:12px">Ignorer</button></p>`;
+  const go=()=>{if(hash(m.w.id+':'+$('#pin').value.trim())!==m.w.h){toast('Code incorrect');$('#pin').value='';return}acceptMission()};
+  $('#pinOk').onclick=go;$('#pin').oninput=e=>{if(e.target.value.trim().length===4)go()};$('#pin').onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>$('#pin').focus(),100);
+  $('#pinNo').onclick=()=>{pending=null;L2.classList.remove('on');boot()}}
+function acceptMission(){const m=pending;pending=null;$('#login').classList.remove('on');
+  if(!W.me||W.me.id!==m.w.id)W={me:{id:m.w.id,prenom:m.w.p,nom:m.w.n},ferme:m.f,missions:{}};W.ferme=m.f;
+  let n=0;m.ps.forEach(x=>{const o=W.missions[x.i];W.missions[x.i]=o?{...o,n:x.n,s:x.s,c:x.c,d:x.d,no:x.no,g:x.g}:(n++,{i:x.i,n:x.n,s:x.s,c:x.c,d:x.d,no:x.no,g:x.g,st:x.st==='encours'?'encours':'planif',b:null,ty:'Rondes',tas:[]})});
+  saveW();setMode('sais');boot();toast(n?`${n} nouvelle${n>1?'s':''} parcelle${n>1?'s':''} reçue${n>1?'s':''}`:'Parcelles mises à jour')}
+function sheetSais(){const id=curId,p=W.missions[id];if(!p)return closeSheet();$('#rename').style.display='none';
+  $('#pName').textContent=p.n;$('#pMeta').textContent=`${fmt(p.s,2)} ha · ${p.c}${gpsPos?' · '+distTo(id):''}`;
+  $('#shBody').innerHTML=`
+   <div class="box"><div class="meta">Prévu</div><div style="font-weight:600;font-size:17px;text-transform:capitalize">${p.d?dLong(p.d):'Date non fixée'}</div>${p.no?`<div class="meta" style="margin-top:8px">Consignes du patron</div><div>${esc(p.no)}</div>`:''}</div>
+   <div class="big" style="margin-bottom:14px"><a href="${itin(p.g)}" target="_blank" rel="noopener">Itinéraire</a>${p.st==='faite'?'<button id="sRe">Rouvrir</button>':p.st==='encours'?'<button class="pri" id="sEnd">Terminer la parcelle</button>':'<button class="pri" id="sGo">Commencer</button>'}</div>
+   <div class="sec" style="margin-top:0">Bottes pressées</div>
+   <div class="inl" style="margin-bottom:14px"><input type="number" id="sB" inputmode="numeric" placeholder="Nombre total" value="${p.b??''}" aria-label="Nombre de bottes"><select id="sT" aria-label="Type">${TYPES_B.map(t=>`<option ${t===p.ty?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div class="sec">Tas (${(p.tas||[]).length})</div>
+   <div class="box" style="padding:4px 14px">${(p.tas||[]).map(t=>`<div class="tasrow"><span style="width:26px">${TAS_SVG.replace('<svg','<svg width="26" height="22"')}</span><div>${t.note?esc(t.note):'Tas'}</div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">Modifier</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Posez un tas à l\'endroit où les bottes sont regroupées.</div>'}</div>
+   <div class="big"><button id="sTas">+ Poser un tas sur la carte</button></div>`;
+  const set=st=>{p.st=st;if(st==='faite')p.dd=TODAY;saveW();restyle();renderSheet();refresh()};
+  const g=$('#sGo');if(g)g.onclick=()=>set('encours');const r=$('#sRe');if(r)r.onclick=()=>set('encours');
+  const e=$('#sEnd');if(e)e.onclick=()=>{if(!p.b){modal('Combien de bottes ?',fld('eB','Nombre total de bottes sur la parcelle',(p.tas||[]).reduce((a,t)=>a+t.n,0)||'','number','inputmode="numeric" autofocus'),()=>{const v=parseInt($('#eB').value,10);if(!v){toast('Indiquez le nombre de bottes');return false}p.b=v;set('faite');toast('Parcelle terminée · pensez à envoyer le rapport')},'Terminer');return}set('faite');toast('Parcelle terminée · pensez à envoyer le rapport')};
+  $('#sB').onchange=ev=>{p.b=ev.target.value===''?null:+ev.target.value;saveW();refresh()};$('#sT').onchange=ev=>{p.ty=ev.target.value;saveW()};
+  $$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(id,b.dataset.t));$('#sTas').onclick=()=>startTas(id)}
+function renderMine(){const ms=Object.values(W.missions);const sorted=ms.sort((a,b)=>(a.d||'9').localeCompare(b.d||'9'));
+  const row=p=>`<button class="job" data-go="${esc(p.i)}"><span class="bar2" style="background:${STAT[p.st][1]};border:1px solid #0001"></span><div><div class="t">${esc(p.n)}</div><div class="d">${fmt(p.s,1)} ha · ${p.d?dShort(p.d):'date à fixer'}${p.b?' · '+fmt(p.b)+' bottes':''}${gpsPos&&feats.get(p.i)?' · '+distTo(p.i):''}</div></div><span class="avs" style="font-size:12.5px;color:var(--mute)">${STAT[p.st][0]}</span></button>`;
+  const today=sorted.filter(p=>p.st!=='faite'&&p.d&&p.d<=TODAY),next=sorted.filter(p=>p.st!=='faite'&&!(p.d&&p.d<=TODAY)),done=sorted.filter(p=>p.st==='faite');
+  $('#planPage').innerHTML=`<div class="brand">${esc(W.ferme||'Andain')}</div><h1>Mes parcelles</h1>
+   <div class="kpi"><div><b>${today.length+next.length}</b><span>à faire</span></div><div><b>${done.length}</b><span>faites</span></div><div><b>${fmt(ms.reduce((a,p)=>a+(p.b||0),0))}</b><span>bottes</span></div></div>
+   <div class="sec">Aujourd'hui</div><div class="day">${today.map(row).join('')||'<div class="meta">Rien de prévu aujourd\'hui.</div>'}</div>
+   <div class="sec">À venir</div><div class="day">${next.map(row).join('')||'<div class="meta">—</div>'}</div>
+   <div class="sec">Faites</div><div class="day">${done.map(row).join('')||'<div class="meta">—</div>'}</div>
+   <div class="big" style="margin-top:16px"><button class="pri" id="rep">Envoyer mon rapport au patron</button></div>`;
+  $$('#planPage [data-go]').forEach(b=>b.onclick=()=>goParcel(b.dataset.go));$('#rep').onclick=sendReport}
+async function sendReport(){const ms=Object.values(W.missions);if(!ms.length)return toast('Aucune parcelle');
+  const url=BASE()+'#r='+await pack({t:'r',w:W.me.id,wn:W.me.prenom+' '+W.me.nom,at:Date.now(),ps:ms.map(p=>({i:p.i,st:p.st,b:p.b,ty:p.ty,dd:p.dd,tas:(p.tas||[]).map(t=>[t.lat,t.lng,t.n,t.note])}))});
+  const msg=`Rapport de ${W.me.prenom} : ${ms.filter(p=>p.st==='faite').length} parcelle(s) faite(s), ${fmt(ms.reduce((a,p)=>a+(p.b||0),0))} bottes. ${url}`;
+  modal('Envoyer le rapport',`<p class="meta" style="margin-top:-6px">Le patron ouvre ce lien : vos bottes, vos tas et l'avancement s'ajoutent à son planning.</p><input class="link" readonly value="${esc(url)}"><div class="acts"><button id="cpR">Copier</button><a href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><a href="sms:?&body=${encodeURIComponent(msg)}">SMS</a></div>`);
+  $('#cpR').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Lien copié')}catch(e){$('#mbox .link').select()}}}
+function renderProfil(){const me=W.me;const ms=Object.values(W.missions);
+  $('#teamPage').innerHTML=`<div class="brand">${esc(W.ferme||'Andain')}</div><h1>Profil</h1>
+   <div class="box inl" style="margin-top:16px"><span class="av big" style="background:#4a6b8c">${esc(ini(me))}</span><div><b style="font-weight:600;font-size:17px">${esc(me.prenom)} ${esc(me.nom)}</b><div class="meta">Saisonnier · ${esc(W.ferme||'—')}</div></div></div>
+   <div class="kpi k2"><div><b>${ms.filter(p=>p.st==='faite').length}</b><span>parcelles faites</span></div><div><b>${fmt(ms.reduce((a,p)=>a+(p.b||0),0))}</b><span>bottes pressées</span></div></div>
+   <div class="big" style="margin-bottom:10px"><button class="pri" id="rep2">Envoyer mon rapport au patron</button></div>
+   <div class="acts"><button id="clrDone">Effacer les parcelles faites</button><button id="toPat">Interface patron</button><button class="warn" id="out">Se déconnecter</button></div>
+   <p class="note">Vos données restent sur ce téléphone. Pour recevoir de nouvelles parcelles, ouvrez simplement le nouveau lien envoyé par votre patron.</p>`;
+  $('#rep2').onclick=sendReport;
+  $('#clrDone').onclick=()=>confirmBox('Effacer les parcelles terminées ?',()=>{Object.keys(W.missions).forEach(k=>{if(W.missions[k].st==='faite')delete W.missions[k]});saveW();boot()},'Envoyez votre rapport avant, sinon le patron ne les recevra pas.');
+  $('#toPat').onclick=()=>{const go=()=>{setMode('patron');boot()};if(P.code)modal('Code patron',fld('pc','Code patron','','password','inputmode="numeric" autofocus'),()=>{if($('#pc').value!==P.code){toast('Code incorrect');return false}go()},'Entrer');else go()};
+  $('#out').onclick=()=>confirmBox('Se déconnecter ?',()=>{W={me:null,ferme:'',missions:{}};saveW();setMode('patron');boot()},'Les parcelles reçues seront effacées de ce téléphone.')}
+
+/* ================= navigation & démarrage ================= */
+function legend(){const el=$('#legend');const src=MODE==='patron'?Object.values(P.parcels).map(p=>p.status):Object.values(W.missions).map(p=>p.st);
+  const c={};src.forEach(s=>c[s]=(c[s]||0)+1);el.style.display=src.length?'block':'none';
+  el.innerHTML=Object.keys(STAT).filter(k=>c[k]&&(MODE==='patron'||k!=='suspens')).map(k=>`<div><i style="background:${STAT[k][1]};border:1px solid #0003"></i>${STAT[k][0]} · ${c[k]}</div>`).join('')}
+function show(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='map')setTimeout(()=>map.invalidateSize(),50);if(v==='map'&&selMode)selbar();else $('#selbar').classList.remove('on');refresh()}
+const ICON={map:'<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.6 3.5 5.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
+function boot(){closeSheet();setSel(false);placeTas=null;
+  vec.clearLayers();feats.clear();lastKey='';
+  const T=MODE==='patron'?[['map','Carte','map'],['plan','Planning','plan'],['team','Équipe','team']]:[['map','Carte','map'],['plan','Mes parcelles','list'],['team','Profil','me']];
+  $('#tabs').innerHTML=T.map(([v,l,i],k)=>`<button data-v="${v}" class="${k===0?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICON[i]}</svg>${l}</button>`).join('');
+  $$('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+  $('#selBtn').style.display=MODE==='patron'?'grid':'none';$('#searchWrap').style.visibility=MODE==='patron'?'visible':'hidden';
+  if(MODE==='patron'){Object.values(P.parcels).forEach(p=>p.geo&&addFeature(p.id,p.geo,{surf_parc:p.surface}))}
+  else{if(!W.me){setMode('patron');return boot()}Object.values(W.missions).forEach(p=>p.g&&addFeature(p.i,p.g,{surf_parc:p.s}))}
+  renderTas();legend();show('map');
+  const g=L.featureGroup();feats.forEach(f=>g.addLayer(L.geoJSON(f.geo)));if(g.getLayers().length)map.fitBounds(g.getBounds().pad(.25),{maxZoom:16});
+  if(MODE==='sais')startGPS(false);loadRPG()}
+async function handleHash(){const h=location.hash;const m=h.match(/^#([mr])=([A-Za-z0-9_\-]+)$/);if(!m)return false;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  let o;try{o=await unpack(m[2])}catch(e){toast('Lien illisible ou incomplet');return false}
+  if(m[1]==='m'&&o.t==='m'){await receiveMission(o);return true}
+  if(m[1]==='r'&&o.t==='r'){setMode('patron');boot();setTimeout(()=>importReport(o),400);return true}return false}
+window.addEventListener('hashchange',handleHash);
+handleHash().then(done=>{if(!done)boot()});
+}
+
+</script>
+</body>
+</html>
