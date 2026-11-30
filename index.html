@@ -634,12 +634,20 @@ const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent);
 function notifLabel(){if(!canNotify())return'Notifications indisponibles ici';return Notification.permission==='granted'?'Notifications activées ✓':'Activer les notifications'}
 function notifNote(){if(isIOS&&!standalone())return'Sur iPhone, ajoute d\'abord l\'appli à l\'écran d\'accueil (Safari › Partager › Sur l\'écran d\'accueil) et ouvre-la depuis l\'icône pour recevoir les notifications.';
-  return'Les notifications arrivent quand l\'appli est ouverte ou en arrière-plan. Les alertes avec l\'appli complètement fermée arriveront avec la version sur les stores.'}
+  return'Les notifications arrivent même quand l\'appli est fermée.'+(isIOS?' Sur iPhone, ouvre toujours l\'appli depuis son icône d\'écran d\'accueil.':'')}
 async function askNotif(){if(!canNotify())return toast(isIOS?'Ajoute l\'appli à l\'écran d\'accueil puis ouvre-la depuis l\'icône':'Notifications non disponibles sur ce navigateur');
-  const r=await Notification.requestPermission();toast(r==='granted'?'Notifications activées':'Notifications refusées');refresh()}
-let swReg=null;if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{})}
+  const r=await Notification.requestPermission();if(r==='granted'){const ok=await subscribePush();toast(ok?'Notifications activées, même appli fermée':'Notifications activées')}else toast('Notifications refusées');refresh()}
+let swReg=null,PUSH_ON=false;if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{})}
+const PUSH_KEY='BBf_Wq_de_v2QbwpAu8nzy98yORQe9wtxuJfqD5Emul81jwseKESJQkDwq5IiOfwl4Z-vlU-xOggWwmenwe1FSI';
+const u8key=s=>{const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function subscribePush(){try{if(!ME||!('serviceWorker' in navigator)||!('PushManager' in window)||!canNotify()||Notification.permission!=='granted')return false;
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8key(PUSH_KEY)});
+  const j=sub.toJSON();await sb.from('push_subs').delete().eq('endpoint',j.endpoint);
+  const {error}=await sb.from('push_subs').insert({endpoint:j.endpoint,user_id:ME.id,p256dh:j.keys.p256dh,auth:j.keys.auth});
+  PUSH_ON=!error;return PUSH_ON}catch(e){console.warn('push',e);return false}}
 function notify(text,key){toast(text);try{if(navigator.vibrate)navigator.vibrate(120)}catch(e){}
-  if(canNotify()&&Notification.permission==='granted'&&(document.hidden||!document.hasFocus())){
+  if(!PUSH_ON&&canNotify()&&Notification.permission==='granted'&&(document.hidden||!document.hasFocus())){
     const o={body:text,icon:'apple-touch-icon.png',badge:'icon-192.png',tag:'pw-'+Date.now(),data:{key}};
     if(swReg)swReg.showNotification('PailleWork Pro',o).catch(()=>{});else try{new Notification('PailleWork Pro',o)}catch(e){}}}
 
@@ -743,7 +751,7 @@ async function start0(){LG.classList.add('on');LG.innerHTML='<div style="text-al
   if(pendingJoinF()){onboarding();return}
   let want=null;try{want=localStorage.getItem('pw-co')}catch(e){}
   CO=COMPANIES.find(c=>c.id===want)||COMPANIES[0];try{localStorage.setItem('pw-co',CO.id)}catch(e){}
-  await loadCompany();LG.classList.remove('on');boot()}
+  await loadCompany();LG.classList.remove('on');boot();subscribePush()}
 sb.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY'){modal('Nouveau mot de passe',fld('np','Nouveau mot de passe','','password','minlength="8" autofocus'),()=>{sb.auth.updateUser({password:$('#np').value}).then(({error})=>toast(error?error.message:'Mot de passe changé'))})}});
 
 /* ================= navigation & démarrage ================= */
