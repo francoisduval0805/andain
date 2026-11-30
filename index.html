@@ -160,7 +160,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .calc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px;color:#3a3a36}
 .mfoot{display:flex;gap:8px;margin-top:8px}.mfoot .btn{flex:1;justify-content:center}
-.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:#151515ee;color:#fff;padding:10px 16px;border-radius:10px;z-index:1100;font-size:14px;display:none;max-width:90%}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:#151515ee;color:#fff;padding:10px 16px;border-radius:10px;z-index:1300;font-size:14px;display:none;max-width:90%}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}}
 /* ---- version ordinateur ---- */
 @media (min-width:900px){
@@ -246,7 +246,8 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .login{position:absolute;inset:0;z-index:1200;background:var(--bg);display:none;flex-direction:column;justify-content:center;padding:28px}
 .login.on{display:flex}
 .login h1{font-size:30px;margin:6px 0 4px}
-.login input{height:56px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:26px;text-align:center;letter-spacing:.4em;margin:22px 0 12px}
+.login #pin{height:56px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:26px;text-align:center;letter-spacing:.4em;margin:22px 0 12px}
+.login .inl input{height:46px;font-size:16px;letter-spacing:normal;text-align:left}
 .big{display:flex;gap:8px}
 .big button{flex:1;height:50px;border-radius:12px;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card)}
 .big button.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
