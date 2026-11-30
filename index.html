@@ -398,12 +398,15 @@ function startGPS(center){if(!navigator.geolocation){toast('GPS non disponible s
 $('#locate').onclick=()=>startGPS(true);
 const distTo=id=>{const f=feats.get(id);if(!gpsPos||!f)return'';const d=gpsPos.distanceTo(centerOf(f.geo));return d<1000?`à ${fmt(d)} m`:`à ${fmt(d/1000,1)} km`};
 
-const TAS_SVG='<svg viewBox="0 0 34 30"><g stroke="#3a2a10" stroke-width="1.2"><circle cx="9" cy="21" r="7.5" fill="#e3c070"/><circle cx="25" cy="21" r="7.5" fill="#e3c070"/><circle cx="17" cy="9" r="7.5" fill="#efcf86"/></g><g fill="none" stroke="#9a7a35" stroke-width="1"><circle cx="9" cy="21" r="3.5"/><circle cx="25" cy="21" r="3.5"/><circle cx="17" cy="9" r="3.5"/></g></svg>';
+const TAS_PAILLE='<svg viewBox="0 0 34 30"><g stroke="#3a2a10" stroke-width="1.2" fill="#e8c873"><rect x="1.5" y="17" width="15" height="11" rx="1"/><rect x="17.5" y="17" width="15" height="11" rx="1"/><rect x="9.5" y="5" width="15" height="11" rx="1"/></g><g stroke="#9a7a35" stroke-width="1"><path d="M6.5 17v11M11.5 17v11M22.5 17v11M27.5 17v11M14.5 5v11M19.5 5v11"/></g></svg>';
+const TAS_FOIN='<svg viewBox="0 0 34 30"><g stroke="#2f4a1c" stroke-width="1.2"><circle cx="9" cy="21" r="7.5" fill="#8db457"/><circle cx="25" cy="21" r="7.5" fill="#8db457"/><circle cx="17" cy="9" r="7.5" fill="#9cc163"/></g><g fill="none" stroke="#5c8434" stroke-width="1"><circle cx="9" cy="21" r="3.5"/><circle cx="25" cy="21" r="3.5"/><circle cx="17" cy="9" r="3.5"/></g></svg>';
+const tasIco=p=>(p&&p.produit==='foin')?TAS_FOIN:TAS_PAILLE;
+const prodL=p=>(p&&p.produit==='foin')?'foin':'paille';
 
 /* ================= tas de bottes ================= */
 const tasOf=key=>{const p=rec(key);return p?Object.values(TAS).filter(t=>t.parcel_id===p.id):[]};
 function renderTas(){tasLayer.clearLayers();Object.values(TAS).forEach(t=>{const p=PARCELS[t.parcel_id];if(!p)return;
-  const m=L.marker([t.lat,t.lng],{icon:L.divIcon({className:'',html:`<div class="tas">${TAS_SVG}<b>${fmt(t.n)}</b></div>`,iconSize:[34,30],iconAnchor:[17,15]})}).addTo(tasLayer);
+  const m=L.marker([t.lat,t.lng],{icon:L.divIcon({className:'',html:`<div class="tas">${tasIco(p)}<b>${fmt(t.n)}</b></div>`,iconSize:[34,30],iconAnchor:[17,15]})}).addTo(tasLayer);
   m.on('click',e=>{L.DomEvent.stop(e);editTas(KEY(p),t.id)})})}
 function startTas(key){placeTas=key;closeSheet(true);hint();toast('Touchez la carte à l\'endroit du tas')}
 function askTas(ll){const key=placeTas;placeTas=null;hint();const p=rec(key);
@@ -454,18 +457,20 @@ function sheetPatron(){const key=curId,p=rec(key),f=feats.get(key),pr=f?f.props:
   const team=MEMBERS.filter(m=>m.role!=='owner'||m.user_id!==ME.id||true);
   $('#shBody').innerHTML=`
    <div class="seg">${Object.entries(STAT).map(([k,v])=>`<button data-s="${k}" class="${p.status===k?'on':''}"><i style="background:${v[1]};border:1px solid #0002"></i>${v[0]}</button>`).join('')}</div>
+   <div class="seg" style="grid-template-columns:1fr 1fr" id="prod">${['paille','foin'].map(x=>`<button data-p="${x}" class="${prodL(p)===x?'on':''}" style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;padding:8px"><span style="width:28px;display:inline-block">${(x==='foin'?TAS_FOIN:TAS_PAILLE).replace('<svg','<svg width="28" height="24"')}</span>${x==='foin'?'Foin':'Paille'}</button>`).join('')}</div>
    ${p.status==='suspens'?'<div class="warnbox">En suspens : visible uniquement par le patron et les associés.</div>':''}
    <label class="fld"><span>Date de pressage</span><input type="date" id="pDate" value="${esc(p.date||'')}"></label>
    <div class="sec" style="margin-top:4px">Équipe sur cette parcelle</div>
    <div class="chips">${team.map(m=>`<button class="chip ${p.team.includes(m.user_id)?'on':''}" data-w="${m.user_id}"><span class="av" style="background:${m.color}">${esc(ini(m))}</span>${esc(m.prenom||'?')}</button>`).join('')||'<span class="meta">Invitez votre équipe depuis l\'onglet Équipe.</span>'}</div>
-   <div class="sec">Résultat</div>
+   <div class="sec">Résultat · bottes de ${prodL(p)}</div>
    <div class="inl" style="margin-bottom:6px"><input type="number" id="pB" inputmode="numeric" placeholder="Nombre de bottes" value="${p.bottes??''}" aria-label="Nombre de bottes"><span class="meta" style="white-space:nowrap">bottes</span></div>
    <div class="meta" style="margin-bottom:12px">${p.done_at?`Terminée le ${dShort(p.done_at)}${p.done_by?' par '+esc(nameOf(p.done_by)):''}`:''}${bha}</div>
    <div class="sec">Tas de bottes (${tasOf(key).length})</div>
-   <div class="box" style="padding:4px 14px">${tasOf(key).map(t=>`<div class="tasrow"><span style="width:26px">${TAS_SVG.replace('<svg','<svg width="26" height="22"')}</span><div>${t.note?esc(t.note):'Tas'}<div class="meta">posé par ${esc(nameOf(t.created_by))}</div></div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">Modifier</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Aucun tas posé.</div>'}</div>
+   <div class="box" style="padding:4px 14px">${tasOf(key).map(t=>`<div class="tasrow"><span style="width:26px">${tasIco(p).replace('<svg','<svg width="26" height="22"')}</span><div>${t.note?esc(t.note):'Tas'}<div class="meta">posé par ${esc(nameOf(t.created_by))}</div></div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">Modifier</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Aucun tas posé.</div>'}</div>
    <div class="acts" style="margin-bottom:14px"><button id="pTas">+ Poser un tas sur la carte</button></div>
    <label class="fld"><span>Consignes pour l'équipe</span><textarea id="pNote" placeholder="Accès par le chemin du bois, attention fossé…">${esc(p.note||'')}</textarea></label>
    <div class="acts"><button class="pri" id="pNotif">Prévenir l'équipe</button><a class="btn alt" style="height:auto;padding:8px 12px;font-size:14px;border-radius:10px;text-decoration:none" href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a><button class="warn" id="pDel">Retirer des chantiers</button></div>`;
+  $$('#shBody [data-p]').forEach(b=>b.onclick=()=>{upd(p,{produit:b.dataset.p});renderTas()});
   $$('#shBody [data-s]').forEach(b=>b.onclick=()=>{const s=b.dataset.s;const f={status:s};if(s==='faite'&&!p.done_at){f.done_at=TODAY;f.done_by=ME.id}if(s!=='faite'){f.done_at=null;f.done_by=null}
     upd(p,f,s==='planif'&&p.team.length?{kind:'plan',text:`a confié ${p.nom} à ${who(p.team)}${p.date?' pour le '+dShort(p.date):''}`,target:p.team}:null)});
   $('#pDate').onchange=e=>{const v=e.target.value||null;const f={date:v};if(v&&p.status==='afaire')f.status='planif';upd(p,f,v&&p.team.length?{kind:'plan',text:`a planifié ${p.nom} le ${dShort(v)} avec ${who(p.team)}`,target:p.team}:null)};
@@ -481,16 +486,16 @@ function sheetPatron(){const key=curId,p=rec(key),f=feats.get(key),pr=f?f.props:
 function sheetSais(){const key=curId,p=rec(key);if(!p)return closeSheet();$('#rename').style.display='none';
   $('#pName').textContent=p.nom;$('#pMeta').textContent=`${fmt(p.surface,2)} ha · ${p.cult||'—'}${gpsPos?' · '+distTo(key):''}`;
   $('#shBody').innerHTML=`
-   <div class="box"><div class="meta">Prévu</div><div style="font-weight:600;font-size:17px;text-transform:capitalize">${p.date?dLong(p.date):'Date non fixée'}</div>${p.note?`<div class="meta" style="margin-top:8px">Consignes</div><div>${esc(p.note)}</div>`:''}</div>
+   <div class="box"><div class="meta">Prévu</div><div style="font-weight:600;font-size:17px;text-transform:capitalize">${p.date?dLong(p.date):'Date non fixée'}</div><div class="inl" style="margin-top:6px;gap:6px"><span style="width:28px">${tasIco(p).replace('<svg','<svg width="28" height="24"')}</span><span>Pressage de <b>${prodL(p)}</b></span></div>${p.note?`<div class="meta" style="margin-top:8px">Consignes</div><div>${esc(p.note)}</div>`:''}</div>
    <div class="big" style="margin-bottom:14px"><a href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a>${p.status==='faite'?'<button id="sRe">Rouvrir</button>':p.status==='encours'?'<button class="pri" id="sEnd">Terminer la parcelle</button>':'<button class="pri" id="sGo">Commencer</button>'}</div>
-   <div class="sec" style="margin-top:0">Bottes pressées</div>
+   <div class="sec" style="margin-top:0">Bottes de ${prodL(p)} pressées</div>
    <div class="inl" style="margin-bottom:14px"><input type="number" id="sB" inputmode="numeric" placeholder="Nombre total" value="${p.bottes??''}" aria-label="Nombre de bottes"><span class="meta" style="white-space:nowrap">bottes</span></div>
    <div class="sec">Tas (${tasOf(key).length})</div>
-   <div class="box" style="padding:4px 14px">${tasOf(key).map(t=>`<div class="tasrow"><span style="width:26px">${TAS_SVG.replace('<svg','<svg width="26" height="22"')}</span><div>${t.note?esc(t.note):'Tas'}<div class="meta">${esc(nameOf(t.created_by))}</div></div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">Voir</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Posez un tas à l\'endroit où les bottes sont regroupées.</div>'}</div>
+   <div class="box" style="padding:4px 14px">${tasOf(key).map(t=>`<div class="tasrow"><span style="width:26px">${tasIco(p).replace('<svg','<svg width="26" height="22"')}</span><div>${t.note?esc(t.note):'Tas'}<div class="meta">${esc(nameOf(t.created_by))}</div></div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">Voir</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Posez un tas à l\'endroit où les bottes sont regroupées.</div>'}</div>
    <div class="big"><button id="sTas">+ Poser un tas sur la carte</button></div>`;
   const g=$('#sGo');if(g)g.onclick=()=>upd(p,{status:'encours'},{kind:'start',text:`a commencé ${p.nom}`});
   const r=$('#sRe');if(r)r.onclick=()=>upd(p,{status:'encours',done_at:null,done_by:null});
-  const e=$('#sEnd');if(e)e.onclick=()=>{const fin=n=>{upd(p,{status:'faite',bottes:n,done_at:TODAY,done_by:ME.id},{kind:'done',text:`a terminé ${p.nom} : ${fmt(n)} bottes`});toast('Parcelle terminée, le patron est prévenu')};
+  const e=$('#sEnd');if(e)e.onclick=()=>{const fin=n=>{upd(p,{status:'faite',bottes:n,done_at:TODAY,done_by:ME.id},{kind:'done',text:`a terminé ${p.nom} : ${fmt(n)} bottes de ${prodL(p)}`});toast('Parcelle terminée, le patron est prévenu')};
     if(!p.bottes){modal('Combien de bottes ?',fld('eB','Nombre total de bottes sur la parcelle',tasOf(key).reduce((a,t)=>a+t.n,0)||'','number','inputmode="numeric" autofocus'),()=>{const v=parseInt($('#eB').value,10);if(!v){toast('Indiquez le nombre de bottes');return false}fin(v)},'Terminer');return}fin(p.bottes)};
   $('#sB').onchange=ev=>upd(p,{bottes:ev.target.value===''?null:+ev.target.value});
   $$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(key,b.dataset.t));$('#sTas').onclick=()=>startTas(key)}
@@ -509,19 +514,21 @@ function selbar(){const b=$('#selbar');if(!selMode){b.classList.remove('on');ret
   $('#sX').onclick=()=>setSel(false)}
 function planModal(ids){const ps=ids.map(id=>PARCELS[id]).filter(Boolean);const d0=ps[0].date||TODAY;const team=new Set(ps.flatMap(p=>p.team));
   modal(`Planifier ${ps.length>1?ps.length+' parcelles':'« '+ps[0].nom+' »'}`,`<div class="meta" style="margin:-8px 0 12px">${fmt(ps.reduce((a,p)=>a+(+p.surface||0),0),1)} ha</div>${fld('plD','Jour de pressage',d0,'date')}
-   <div class="sec" style="margin-top:0">Qui y va ?</div><div class="chips" id="plT">${MEMBERS.map(m=>`<button class="chip ${team.has(m.user_id)?'on':''}" data-w="${m.user_id}"><span class="av" style="background:${m.color}">${esc(ini(m))}</span>${esc(m.prenom)} ${esc(m.nom)}</button>`).join('')}</div>
+   <div class="sec" style="margin-top:0">Paille ou foin ?</div><div class="chips" id="plPr">${['paille','foin'].map(x=>`<button class="chip ${prodL(ps[0])===x?'on':''}" data-pr="${x}" style="padding-left:8px"><span style="width:26px;display:inline-block">${(x==='foin'?TAS_FOIN:TAS_PAILLE).replace('<svg','<svg width="26" height="22"')}</span>${x==='foin'?'Foin':'Paille'}</button>`).join('')}</div>
+   <div class="sec">Qui y va ?</div><div class="chips" id="plT">${MEMBERS.map(m=>`<button class="chip ${team.has(m.user_id)?'on':''}" data-w="${m.user_id}"><span class="av" style="background:${m.color}">${esc(ini(m))}</span>${esc(m.prenom)} ${esc(m.nom)}</button>`).join('')}</div>
    <p class="note">Les personnes choisies reçoivent une notification.</p>`,()=>{
-    const d=$('#plD').value||null;const t=$$('#plT .chip.on').map(b=>b.dataset.w);
-    ps.forEach(p=>upd(p,{date:d,team:t,status:(p.status==='afaire'||p.status==='suspens')?'planif':p.status}));
+    const d=$('#plD').value||null;const t=$$('#plT .chip.on').map(b=>b.dataset.w);const pr=($('#plPr .chip.on')||{dataset:{pr:'paille'}}).dataset.pr;
+    ps.forEach(p=>upd(p,{produit:pr,date:d,team:t,status:(p.status==='afaire'||p.status==='suspens')?'planif':p.status}));
     if(t.length)logEvent(ps[0],'plan',`a confié à ${who(t)} ${ps.length>1?ps.length+' parcelles ('+fmt(ps.reduce((a,p)=>a+(+p.surface||0),0),1)+' ha)':ps[0].nom}${d?' le '+dShort(d):''}`,t);
     setSel(false);toast(`Planifié${d?' le '+dShort(d):''}`)},'Planifier');
-  $$('#plT .chip').forEach(b=>b.onclick=()=>b.classList.toggle('on'))}
+  $$('#plT .chip').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+  $$('#plPr .chip').forEach(b=>b.onclick=()=>{$$('#plPr .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on')})}
 
 /* ================= planning ================= */
 let wkOff=0;
 function refresh(){if($('#v-plan').classList.contains('on'))(isMgr()?renderPlan:renderMine)();if($('#v-team').classList.contains('on'))(isMgr()?renderTeam:renderProfil)();legend()}
 function jobRow(p){const c=STAT[p.status][1];const ws=p.team.map(id=>MEMBERS.find(m=>m.user_id===id)).filter(Boolean);
-  return`<button class="job" data-go="${esc(KEY(p))}"><span class="bar2" style="background:${c};border:1px solid #0001"></span><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,1)} ha · ${STAT[p.status][0]}${p.bottes?' · '+fmt(p.bottes)+' bottes':''}</div></div><span class="avs">${ws.map(w=>`<span class="av" style="background:${w.color}" title="${esc(w.prenom)}">${esc(ini(w))}</span>`).join('')}</span></button>`}
+  return`<button class="job" data-go="${esc(KEY(p))}"><span class="bar2" style="background:${c};border:1px solid #0001"></span><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,1)} ha · ${prodL(p)==='foin'?'Foin':'Paille'} · ${STAT[p.status][0]}${p.bottes?' · '+fmt(p.bottes)+' bottes':''}</div></div><span class="avs">${ws.map(w=>`<span class="av" style="background:${w.color}" title="${esc(w.prenom)}">${esc(ini(w))}</span>`).join('')}</span></button>`}
 const head=t=>`<div class="brand">${esc(CO.name)}</div><h1>${t}</h1>`;
 function renderPlan(){const ps=Object.values(PARCELS);const d=new Date();const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7)+wkOff*7);
   const days=[...Array(7)].map((_,i)=>{const x=new Date(mon);x.setDate(mon.getDate()+i);return iso(x)});
@@ -543,7 +550,7 @@ function renderPlan(){const ps=Object.values(PARCELS);const d=new Date();const m
   $$('#planPage [data-go]').forEach(b=>b.onclick=()=>goParcel(b.dataset.go))}
 function goParcel(key){show('map');const f=feats.get(key);if(f)map.fitBounds(L.geoJSON(f.geo).getBounds(),{maxZoom:16});setTimeout(()=>openSheet(key),300)}
 function renderMine(){const ps=Object.values(PARCELS).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
-  const row=p=>`<button class="job" data-go="${esc(KEY(p))}"><span class="bar2" style="background:${STAT[p.status][1]};border:1px solid #0001"></span><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,1)} ha · ${p.date?dShort(p.date):'date à fixer'}${p.bottes?' · '+fmt(p.bottes)+' bottes':''}${gpsPos&&feats.get(KEY(p))?' · '+distTo(KEY(p)):''}</div></div><span class="avs" style="font-size:12.5px;color:var(--mute)">${STAT[p.status][0]}</span></button>`;
+  const row=p=>`<button class="job" data-go="${esc(KEY(p))}"><span class="bar2" style="background:${STAT[p.status][1]};border:1px solid #0001"></span><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,1)} ha · ${prodL(p)==='foin'?'Foin':'Paille'} · ${p.date?dShort(p.date):'date à fixer'}${p.bottes?' · '+fmt(p.bottes)+' bottes':''}${gpsPos&&feats.get(KEY(p))?' · '+distTo(KEY(p)):''}</div></div><span class="avs" style="font-size:12.5px;color:var(--mute)">${STAT[p.status][0]}</span></button>`;
   const today=ps.filter(p=>p.status!=='faite'&&p.date&&p.date<=TODAY),next=ps.filter(p=>p.status!=='faite'&&!(p.date&&p.date<=TODAY)),done=ps.filter(p=>p.status==='faite');
   $('#planPage').innerHTML=`${head('Mes parcelles')}
    <div class="kpi"><div><b>${today.length+next.length}</b><span>à faire</span></div><div><b>${done.length}</b><span>faites</span></div><div><b>${fmt(ps.reduce((a,p)=>a+(p.bottes||0),0))}</b><span>bottes</span></div></div>
