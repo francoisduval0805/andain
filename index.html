@@ -628,7 +628,8 @@ function notify(text,key){toast(text);try{if(navigator.vibrate)navigator.vibrate
 
 /* ================= données Supabase ================= */
 const SB_URL='https://pubeyoebhqsmuyfmxfpc.supabase.co',SB_KEY='sb_publishable_XTFXuhtOcRJr6ZCg2um0dA_9yG8Ac6E';
-const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,lock:async(name,acquireTimeout,fn)=>await fn()}});
+const TO=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
 let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},TAS={},EVENTS=[],PK=new Map(),chan=null;
 let MODE='patron';
 const isMgr=()=>ROLE==='owner'||ROLE==='associe';
@@ -686,10 +687,11 @@ function authScreen(mode='login',msg=''){const join=pendingJoinF();
   const fg=$('#fg');if(fg)fg.onclick=async()=>{const e=$('#aE').value.trim();if(!e)return toast('Tape ton email d\'abord');const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:BASE()});toast(error?error.message:'Email de réinitialisation envoyé')};
   $('#af').onsubmit=async ev=>{ev.preventDefault();const btn=$('#af button[type=submit]');btn.disabled=true;btn.textContent='Patiente…';
     const email=$('#aE').value.trim(),password=$('#aW').value;
-    if(mode==='login'){const {error}=await sb.auth.signInWithPassword({email,password});btn.disabled=false;
+    const fail=m=>{btn.disabled=false;authScreen(mode,m)};
+    if(mode==='login'){let error;try{({error}=await TO(sb.auth.signInWithPassword({email,password})))}catch(x){return fail('La connexion ne répond pas. Vérifie ton réseau puis réessaie.')}btn.disabled=false;
       if(error)return authScreen('login',/confirm/i.test(error.message)?'Ton email n\'est pas encore confirmé : clique sur le lien reçu par mail, puis reconnecte-toi.':'Email ou mot de passe incorrect.');return start()}
     const prenom=$('#aP').value.trim(),nom=$('#aN').value.trim();
-    const {data,error}=await sb.auth.signUp({email,password,options:{data:{prenom,nom},emailRedirectTo:BASE()}});btn.disabled=false;
+    let data,error;try{({data,error}=await TO(sb.auth.signUp({email,password,options:{data:{prenom,nom},emailRedirectTo:BASE()}}),20000))}catch(x){return fail('La création du compte ne répond pas. Vérifie ton réseau puis réessaie.')}btn.disabled=false;
     if(error)return authScreen('signup',/rate/i.test(error.message)?'Trop d\'inscriptions en peu de temps : réessaie dans une heure.':esc(error.message));
     if(!data.session)return authScreen('login',`Compte créé ! Ouvre le mail envoyé à <b>${esc(email)}</b> et clique sur le lien de confirmation, puis reviens ici te connecter.`);
     start()}}
@@ -711,8 +713,9 @@ function onboarding(extra){const join=pendingJoinF();
 function pickCompany(){modal('Changer d\'entreprise',COMPANIES.map(c=>`<button class="row" data-c="${c.id}"><div><div class="t">${esc(c.name)}</div><div class="d">${ROLE_L[c.role]}</div></div>${c.id===CO.id?'<span class="r">✓</span>':''}</button>`).join(''));
   $$('#mbox [data-c]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('pw-co',b.dataset.c)}catch(e){}$('#modal').classList.remove('on');start()})}
 
-async function start(){LG.classList.add('on');LG.innerHTML='<div style="text-align:center" class="meta">Chargement…</div>';
-  const {data:{session}}=await sb.auth.getSession();if(!session)return authScreen(pendingJoinF()?'signup':'login');
+async function start(){try{await start0()}catch(e){console.warn(e);screen(`<div class="brand">PailleWork Pro</div><h1>Oups</h1><p class="meta">Impossible de charger tes données (${esc(e.message||e)}).</p><div class="big"><button class="pri" onclick="location.reload()">Réessayer</button></div>`)}}
+async function start0(){LG.classList.add('on');LG.innerHTML='<div style="text-align:center" class="meta">Chargement…</div>';
+  let session=null;try{({data:{session}}=await TO(sb.auth.getSession(),10000))}catch(x){}if(!session)return authScreen(pendingJoinF()?'signup':'login');
   const u=session.user;let {data:pr}=await sb.from('profiles').select('*').eq('user_id',u.id).maybeSingle();
   if(!pr){pr={user_id:u.id,prenom:u.user_metadata?.prenom||'',nom:u.user_metadata?.nom||'',tel:''};await sb.from('profiles').upsert(pr)}
   ME={id:u.id,email:u.email,prenom:pr.prenom,nom:pr.nom,tel:pr.tel};
