@@ -402,6 +402,10 @@ const TAS_PAILLE='<svg viewBox="0 0 34 30"><g stroke="#3a2a10" stroke-width="1.2
 const TAS_FOIN='<svg viewBox="0 0 34 30"><g stroke="#2f4a1c" stroke-width="1.2"><circle cx="9" cy="21" r="7.5" fill="#8db457"/><circle cx="25" cy="21" r="7.5" fill="#8db457"/><circle cx="17" cy="9" r="7.5" fill="#9cc163"/></g><g fill="none" stroke="#5c8434" stroke-width="1"><circle cx="9" cy="21" r="3.5"/><circle cx="25" cy="21" r="3.5"/><circle cx="17" cy="9" r="3.5"/></g></svg>';
 const tasIco=p=>(p&&p.produit==='foin')?TAS_FOIN:TAS_PAILLE;
 const prodL=p=>(p&&p.produit==='foin')?'foin':'paille';
+const ORIG={ble:'blé',orgh:'orge d\'hiver',orgp:'orge de printemps',triti:'triticale',seigle:'seigle'};
+const origFromCult=c=>/bl[ée]/i.test(c||'')?'ble':/orge.*hiver/i.test(c||'')?'orgh':/orge.*printemps/i.test(c||'')?'orgp':/triticale/i.test(c||'')?'triti':/seigle/i.test(c||'')?'seigle':null;
+const prodTxt=p=>{if(prodL(p)==='foin')return'Foin';const o=p&&ORIG[p.origine];return o?'Paille '+(/^[ao]/.test(o)?'d\'':'de ')+o:'Paille'};
+const origChips=(cur,id)=>`<div class="chips" id="${id}">${Object.entries(ORIG).map(([k,v])=>`<button class="chip ${cur===k?'on':''}" data-o="${k}" style="padding:6px 12px">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>`;
 
 /* ================= tas de bottes ================= */
 const tasOf=key=>{const p=rec(key);return p?Object.values(TAS).filter(t=>t.parcel_id===p.id):[]};
@@ -441,7 +445,7 @@ function upd(p,fields,ev){Object.assign(p,fields);setLabel(KEY(p));restyle();if(
 
 async function newChantier(key){const f=feats.get(key),pr=f?f.props:{};if(rec(key))return rec(key);
   const n=Object.keys(PARCELS).length+1;
-  const row={company_id:CO.id,rpg_id:key,nom:'Parcelle '+n,surface:+(+pr.surf_parc||0).toFixed(2),cult:cult(pr),geo:roundGeo(f&&f.geo)};
+  const row={company_id:CO.id,rpg_id:key,nom:'Parcelle '+n,surface:+(+pr.surf_parc||0).toFixed(2),cult:cult(pr),origine:origFromCult(cult(pr)),geo:roundGeo(f&&f.geo)};
   const {data,error}=await sb.from('parcels').insert(row).select().single();
   if(error){toast('Erreur : '+error.message);return null}
   PARCELS[data.id]=data;PK.set(KEY(data),data.id);setLabel(key);restyle();return data}
@@ -458,11 +462,12 @@ function sheetPatron(){const key=curId,p=rec(key),f=feats.get(key),pr=f?f.props:
   $('#shBody').innerHTML=`
    <div class="seg">${Object.entries(STAT).map(([k,v])=>`<button data-s="${k}" class="${p.status===k?'on':''}"><i style="background:${v[1]};border:1px solid #0002"></i>${v[0]}</button>`).join('')}</div>
    <div class="seg" style="grid-template-columns:1fr 1fr" id="prod">${['paille','foin'].map(x=>`<button data-p="${x}" class="${prodL(p)===x?'on':''}" style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;padding:8px"><span style="width:28px;display:inline-block">${(x==='foin'?TAS_FOIN:TAS_PAILLE).replace('<svg','<svg width="28" height="24"')}</span>${x==='foin'?'Foin':'Paille'}</button>`).join('')}</div>
+   ${prodL(p)==='paille'?`<div class="sec" style="margin-top:0">Paille de quoi ?</div>${origChips(p.origine,'orig')}`:''}
    ${p.status==='suspens'?'<div class="warnbox">En suspens : visible uniquement par le patron et les associés.</div>':''}
    <label class="fld"><span>Date de pressage</span><input type="date" id="pDate" value="${esc(p.date||'')}"></label>
    <div class="sec" style="margin-top:4px">Équipe sur cette parcelle</div>
    <div class="chips">${team.map(m=>`<button class="chip ${p.team.includes(m.user_id)?'on':''}" data-w="${m.user_id}"><span class="av" style="background:${m.color}">${esc(ini(m))}</span>${esc(m.prenom||'?')}</button>`).join('')||'<span class="meta">Invitez votre équipe depuis l\'onglet Équipe.</span>'}</div>
-   <div class="sec">Résultat · bottes de ${prodL(p)}</div>
+   <div class="sec">Résultat · ${prodTxt(p).toLowerCase()}</div>
    <div class="inl" style="margin-bottom:6px"><input type="number" id="pB" inputmode="numeric" placeholder="Nombre de bottes" value="${p.bottes??''}" aria-label="Nombre de bottes"><span class="meta" style="white-space:nowrap">bottes</span></div>
    <div class="meta" style="margin-bottom:12px">${p.done_at?`Terminée le ${dShort(p.done_at)}${p.done_by?' par '+esc(nameOf(p.done_by)):''}`:''}${bha}</div>
    <div class="sec">Tas de bottes (${tasOf(key).length})</div>
@@ -471,6 +476,7 @@ function sheetPatron(){const key=curId,p=rec(key),f=feats.get(key),pr=f?f.props:
    <label class="fld"><span>Consignes pour l'équipe</span><textarea id="pNote" placeholder="Accès par le chemin du bois, attention fossé…">${esc(p.note||'')}</textarea></label>
    <div class="acts"><button class="pri" id="pNotif">Prévenir l'équipe</button><a class="btn alt" style="height:auto;padding:8px 12px;font-size:14px;border-radius:10px;text-decoration:none" href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a><button class="warn" id="pDel">Retirer des chantiers</button></div>`;
   $$('#shBody [data-p]').forEach(b=>b.onclick=()=>{upd(p,{produit:b.dataset.p});renderTas()});
+  $$('#orig [data-o]').forEach(b=>b.onclick=()=>upd(p,{origine:p.origine===b.dataset.o?null:b.dataset.o}));
   $$('#shBody [data-s]').forEach(b=>b.onclick=()=>{const s=b.dataset.s;const f={status:s};if(s==='faite'&&!p.done_at){f.done_at=TODAY;f.done_by=ME.id}if(s!=='faite'){f.done_at=null;f.done_by=null}
     upd(p,f,s==='planif'&&p.team.length?{kind:'plan',text:`a confié ${p.nom} à ${who(p.team)}${p.date?' pour le '+dShort(p.date):''}`,target:p.team}:null)});
   $('#pDate').onchange=e=>{const v=e.target.value||null;const f={date:v};if(v&&p.status==='afaire')f.status='planif';upd(p,f,v&&p.team.length?{kind:'plan',text:`a planifié ${p.nom} le ${dShort(v)} avec ${who(p.team)}`,target:p.team}:null)};
@@ -486,7 +492,7 @@ function sheetPatron(){const key=curId,p=rec(key),f=feats.get(key),pr=f?f.props:
 function sheetSais(){const key=curId,p=rec(key);if(!p)return closeSheet();$('#rename').style.display='none';
   $('#pName').textContent=p.nom;$('#pMeta').textContent=`${fmt(p.surface,2)} ha · ${p.cult||'—'}${gpsPos?' · '+distTo(key):''}`;
   $('#shBody').innerHTML=`
-   <div class="box"><div class="meta">Prévu</div><div style="font-weight:600;font-size:17px;text-transform:capitalize">${p.date?dLong(p.date):'Date non fixée'}</div><div class="inl" style="margin-top:6px;gap:6px"><span style="width:28px">${tasIco(p).replace('<svg','<svg width="28" height="24"')}</span><span>Pressage de <b>${prodL(p)}</b></span></div>${p.note?`<div class="meta" style="margin-top:8px">Consignes</div><div>${esc(p.note)}</div>`:''}</div>
+   <div class="box"><div class="meta">Prévu</div><div style="font-weight:600;font-size:17px;text-transform:capitalize">${p.date?dLong(p.date):'Date non fixée'}</div><div class="inl" style="margin-top:6px;gap:6px"><span style="width:28px">${tasIco(p).replace('<svg','<svg width="28" height="24"')}</span><span>Pressage : <b>${prodTxt(p)}</b></span></div>${p.note?`<div class="meta" style="margin-top:8px">Consignes</div><div>${esc(p.note)}</div>`:''}</div>
    <div class="big" style="margin-bottom:14px"><a href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a>${p.status==='faite'?'<button id="sRe">Rouvrir</button>':p.status==='encours'?'<button class="pri" id="sEnd">Terminer la parcelle</button>':'<button class="pri" id="sGo">Commencer</button>'}</div>
    <div class="sec" style="margin-top:0">Bottes de ${prodL(p)} pressées</div>
    <div class="inl" style="margin-bottom:14px"><input type="number" id="sB" inputmode="numeric" placeholder="Nombre total" value="${p.bottes??''}" aria-label="Nombre de bottes"><span class="meta" style="white-space:nowrap">bottes</span></div>
@@ -495,7 +501,7 @@ function sheetSais(){const key=curId,p=rec(key);if(!p)return closeSheet();$('#re
    <div class="big"><button id="sTas">+ Poser un tas sur la carte</button></div>`;
   const g=$('#sGo');if(g)g.onclick=()=>upd(p,{status:'encours'},{kind:'start',text:`a commencé ${p.nom}`});
   const r=$('#sRe');if(r)r.onclick=()=>upd(p,{status:'encours',done_at:null,done_by:null});
-  const e=$('#sEnd');if(e)e.onclick=()=>{const fin=n=>{upd(p,{status:'faite',bottes:n,done_at:TODAY,done_by:ME.id},{kind:'done',text:`a terminé ${p.nom} : ${fmt(n)} bottes de ${prodL(p)}`});toast('Parcelle terminée, le patron est prévenu')};
+  const e=$('#sEnd');if(e)e.onclick=()=>{const fin=n=>{upd(p,{status:'faite',bottes:n,done_at:TODAY,done_by:ME.id},{kind:'done',text:`a terminé ${p.nom} : ${fmt(n)} bottes (${prodTxt(p).toLowerCase()})`});toast('Parcelle terminée, le patron est prévenu')};
     if(!p.bottes){modal('Combien de bottes ?',fld('eB','Nombre total de bottes sur la parcelle',tasOf(key).reduce((a,t)=>a+t.n,0)||'','number','inputmode="numeric" autofocus'),()=>{const v=parseInt($('#eB').value,10);if(!v){toast('Indiquez le nombre de bottes');return false}fin(v)},'Terminer');return}fin(p.bottes)};
   $('#sB').onchange=ev=>upd(p,{bottes:ev.target.value===''?null:+ev.target.value});
   $$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(key,b.dataset.t));$('#sTas').onclick=()=>startTas(key)}
@@ -515,20 +521,22 @@ function selbar(){const b=$('#selbar');if(!selMode){b.classList.remove('on');ret
 function planModal(ids){const ps=ids.map(id=>PARCELS[id]).filter(Boolean);const d0=ps[0].date||TODAY;const team=new Set(ps.flatMap(p=>p.team));
   modal(`Planifier ${ps.length>1?ps.length+' parcelles':'« '+ps[0].nom+' »'}`,`<div class="meta" style="margin:-8px 0 12px">${fmt(ps.reduce((a,p)=>a+(+p.surface||0),0),1)} ha</div>${fld('plD','Jour de pressage',d0,'date')}
    <div class="sec" style="margin-top:0">Paille ou foin ?</div><div class="chips" id="plPr">${['paille','foin'].map(x=>`<button class="chip ${prodL(ps[0])===x?'on':''}" data-pr="${x}" style="padding-left:8px"><span style="width:26px;display:inline-block">${(x==='foin'?TAS_FOIN:TAS_PAILLE).replace('<svg','<svg width="26" height="22"')}</span>${x==='foin'?'Foin':'Paille'}</button>`).join('')}</div>
+   <div id="plOW" style="${prodL(ps[0])==='foin'?'display:none':''}"><div class="sec" style="margin-top:0">Paille de quoi ?</div>${origChips(ps[0].origine||origFromCult(ps[0].cult),'plO')}</div>
    <div class="sec">Qui y va ?</div><div class="chips" id="plT">${MEMBERS.map(m=>`<button class="chip ${team.has(m.user_id)?'on':''}" data-w="${m.user_id}"><span class="av" style="background:${m.color}">${esc(ini(m))}</span>${esc(m.prenom)} ${esc(m.nom)}</button>`).join('')}</div>
    <p class="note">Les personnes choisies reçoivent une notification.</p>`,()=>{
-    const d=$('#plD').value||null;const t=$$('#plT .chip.on').map(b=>b.dataset.w);const pr=($('#plPr .chip.on')||{dataset:{pr:'paille'}}).dataset.pr;
-    ps.forEach(p=>upd(p,{produit:pr,date:d,team:t,status:(p.status==='afaire'||p.status==='suspens')?'planif':p.status}));
+    const d=$('#plD').value||null;const t=$$('#plT .chip.on').map(b=>b.dataset.w);const pr=($('#plPr .chip.on')||{dataset:{pr:'paille'}}).dataset.pr;const oo=$('#plO .chip.on');const og=pr==='paille'&&oo?oo.dataset.o:null;
+    ps.forEach(p=>upd(p,{produit:pr,origine:pr==='paille'?(og||p.origine||origFromCult(p.cult)):null,date:d,team:t,status:(p.status==='afaire'||p.status==='suspens')?'planif':p.status}));
     if(t.length)logEvent(ps[0],'plan',`a confié à ${who(t)} ${ps.length>1?ps.length+' parcelles ('+fmt(ps.reduce((a,p)=>a+(+p.surface||0),0),1)+' ha)':ps[0].nom}${d?' le '+dShort(d):''}`,t);
     setSel(false);toast(`Planifié${d?' le '+dShort(d):''}`)},'Planifier');
   $$('#plT .chip').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
-  $$('#plPr .chip').forEach(b=>b.onclick=()=>{$$('#plPr .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on')})}
+  $$('#plPr .chip').forEach(b=>b.onclick=()=>{$$('#plPr .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#plOW').style.display=b.dataset.pr==='foin'?'none':''});
+  $$('#plO .chip').forEach(b=>b.onclick=()=>{const was=b.classList.contains('on');$$('#plO .chip').forEach(x=>x.classList.remove('on'));if(!was)b.classList.add('on')})}
 
 /* ================= planning ================= */
 let wkOff=0;
 function refresh(){if($('#v-plan').classList.contains('on'))(isMgr()?renderPlan:renderMine)();if($('#v-team').classList.contains('on'))(isMgr()?renderTeam:renderProfil)();legend()}
 function jobRow(p){const c=STAT[p.status][1];const ws=p.team.map(id=>MEMBERS.find(m=>m.user_id===id)).filter(Boolean);
-  return`<button class="job" data-go="${esc(KEY(p))}"><span class="bar2" style="background:${c};border:1px solid #0001"></span><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,1)} ha · ${prodL(p)==='foin'?'Foin':'Paille'} · ${STAT[p.status][0]}${p.bottes?' · '+fmt(p.bottes)+' bottes':''}</div></div><span class="avs">${ws.map(w=>`<span class="av" style="background:${w.color}" title="${esc(w.prenom)}">${esc(ini(w))}</span>`).join('')}</span></button>`}
+  return`<button class="job" data-go="${esc(KEY(p))}"><span class="bar2" style="background:${c};border:1px solid #0001"></span><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,1)} ha · ${prodTxt(p)} · ${STAT[p.status][0]}${p.bottes?' · '+fmt(p.bottes)+' bottes':''}</div></div><span class="avs">${ws.map(w=>`<span class="av" style="background:${w.color}" title="${esc(w.prenom)}">${esc(ini(w))}</span>`).join('')}</span></button>`}
 const head=t=>`<div class="brand">${esc(CO.name)}</div><h1>${t}</h1>`;
 function renderPlan(){const ps=Object.values(PARCELS);const d=new Date();const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7)+wkOff*7);
   const days=[...Array(7)].map((_,i)=>{const x=new Date(mon);x.setDate(mon.getDate()+i);return iso(x)});
@@ -550,7 +558,7 @@ function renderPlan(){const ps=Object.values(PARCELS);const d=new Date();const m
   $$('#planPage [data-go]').forEach(b=>b.onclick=()=>goParcel(b.dataset.go))}
 function goParcel(key){show('map');const f=feats.get(key);if(f)map.fitBounds(L.geoJSON(f.geo).getBounds(),{maxZoom:16});setTimeout(()=>openSheet(key),300)}
 function renderMine(){const ps=Object.values(PARCELS).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
-  const row=p=>`<button class="job" data-go="${esc(KEY(p))}"><span class="bar2" style="background:${STAT[p.status][1]};border:1px solid #0001"></span><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,1)} ha · ${prodL(p)==='foin'?'Foin':'Paille'} · ${p.date?dShort(p.date):'date à fixer'}${p.bottes?' · '+fmt(p.bottes)+' bottes':''}${gpsPos&&feats.get(KEY(p))?' · '+distTo(KEY(p)):''}</div></div><span class="avs" style="font-size:12.5px;color:var(--mute)">${STAT[p.status][0]}</span></button>`;
+  const row=p=>`<button class="job" data-go="${esc(KEY(p))}"><span class="bar2" style="background:${STAT[p.status][1]};border:1px solid #0001"></span><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,1)} ha · ${prodTxt(p)} · ${p.date?dShort(p.date):'date à fixer'}${p.bottes?' · '+fmt(p.bottes)+' bottes':''}${gpsPos&&feats.get(KEY(p))?' · '+distTo(KEY(p)):''}</div></div><span class="avs" style="font-size:12.5px;color:var(--mute)">${STAT[p.status][0]}</span></button>`;
   const today=ps.filter(p=>p.status!=='faite'&&p.date&&p.date<=TODAY),next=ps.filter(p=>p.status!=='faite'&&!(p.date&&p.date<=TODAY)),done=ps.filter(p=>p.status==='faite');
   $('#planPage').innerHTML=`${head('Mes parcelles')}
    <div class="kpi"><div><b>${today.length+next.length}</b><span>à faire</span></div><div><b>${done.length}</b><span>faites</span></div><div><b>${fmt(ps.reduce((a,p)=>a+(p.bottes||0),0))}</b><span>bottes</span></div></div>
