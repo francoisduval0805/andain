@@ -326,6 +326,7 @@ const GROUPS={1:'Blé tendre',2:'Maïs',3:'Orge',4:'Autres céréales',5:'Colza'
 const cult=pr=>CODES[pr.code_cultu]||GROUPS[+pr.code_group]||pr.code_cultu||'—';
 const roundGeo=g=>{const r=a=>typeof a[0]==='number'?[+a[0].toFixed(6),+a[1].toFixed(6)]:a.map(r);return g?{type:g.type,coordinates:r(g.coordinates)}:null};
 const centerOf=g=>L.geoJSON(g).getBounds().getCenter();
+const BASE=()=>location.href.split('#')[0].split('?')[0];
 const itin=g=>{const c=centerOf(g);return`https://www.google.com/maps/dir/?api=1&destination=${c.lat.toFixed(6)},${c.lng.toFixed(6)}`};
 /* ================= carte ================= */
 const map=L.map('map',{zoomControl:false}).setView([46.6,2.4],6);
