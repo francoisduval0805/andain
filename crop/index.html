@@ -301,6 +301,8 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .tbl tbody tr:last-child td{border-bottom:0}
 .lgh{font-weight:600;margin-bottom:2px}
 #v-bilan .page{max-width:900px}
+.okb{flex:none;background:#2e7d32;color:#fff;font-weight:700;font-size:13px;border-radius:9px;padding:8px 10px;margin-left:2px}
+.ivrow[role=button]{cursor:pointer}
 @media (max-width:899px){.tabs{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}}
 </style>
 </head>
@@ -415,7 +417,9 @@ const T={
    {k:'dose',l:'Dose',t:'num',u:'mm'},{k:'duree',l:'Durée',t:'num',u:'h'}]},
  fourrage:{l:'Fauche / fourrage',c:'#5a8f4a',i:'<path d="M4 20c4-8 8-12 16-14M8 20c2-4 4-6 8-8"/>',f:[
    {k:'op',l:'Opération',t:'chips',o:['Fauche','Fanage','Andainage','Pressage','Ensilage','Enrubannage']},
-   {k:'coupe',l:'N° de coupe',t:'num'},{k:'bottes',l:'Bottes',t:'num'},{k:'qte',l:'Rendement',t:'num',u:'t MS/ha'}]},
+   {k:'four',l:'Type de fourrage',t:'chips',o:['Paille','Foin','Regain','Enrubannage','Ensilage']},
+   {k:'orig',l:'Paille de quoi ?',t:'chips',o:['Blé','Orge d\'hiver','Orge de printemps','Triticale','Seigle','Méteil','Avoine']},
+   {k:'bottes',l:'Nombre de bottes',t:'num',g:'fb'},{k:'coupe',l:'N° de coupe',t:'num',g:'fb'},{k:'qte',l:'Rendement',t:'num',u:'t MS/ha'}]},
  recolte:{l:'Récolte',c:'#a8842e',i:'<path d="M3 15h11l2-5h3v8H3zM6 18a2 2 0 1 0 0 .1M16 18a2 2 0 1 0 0 .1"/><path d="M3 15V9h7l2 6"/>',f:[
    {k:'cult',l:'Culture récoltée',t:'cult'},
    {k:'rdt',l:'Rendement',t:'num',u:'unite',uo:['q/ha','t/ha','t MS/ha']},
@@ -433,6 +437,12 @@ const T={
 const FERTI={'Ammonitrate 33,5':[33.5,0,0,0,0],'Ammonitrate 27':[27,0,0,0,0],'Solution azotée 39':[39,0,0,0,0,1.3],'Solution azotée 30':[30,0,0,0,0,1.28],'Urée 46':[46,0,0,0,0],'Sulfate d\'ammoniaque':[21,0,0,60,0],'Sulfonitrate 26':[26,0,0,32,0],'DAP 18-46':[18,46,0,0,0],'Super 45':[0,45,0,0,0],'0-25-25':[0,25,25,0,0],'0-20-30':[0,20,30,0,0],'NPK 15-15-15':[15,15,15,0,0],'Chlorure de potasse 60':[0,0,60,0,0],'Kiésérite':[0,0,0,50,25],'Autre':null};
 const ORGA={'Fumier bovin':[5.5,2.3,9.5],'Fumier de volailles':[20,18,18],'Fientes de volailles':[25,23,20],'Lisier bovin':[3.5,1.5,4.5],'Lisier porcin':[5,3,3.5],'Compost':[7,4,10],'Digestat':[5,2,5],'Boues':[8,8,1],'Vinasse':[30,2,60],'Autre':null};
 const typeOf=k=>T[k]||T.autre;
+const TAS_PAILLE='<svg viewBox="0 0 34 30"><g stroke="#3a2a10" stroke-width="1.2" fill="#e8c873"><rect x="1.5" y="17" width="15" height="11" rx="1"/><rect x="17.5" y="17" width="15" height="11" rx="1"/><rect x="9.5" y="5" width="15" height="11" rx="1"/></g><g stroke="#9a7a35" stroke-width="1"><path d="M6.5 17v11M11.5 17v11M22.5 17v11M27.5 17v11M14.5 5v11M19.5 5v11"/></g></svg>';
+const TAS_FOIN='<svg viewBox="0 0 34 30"><g stroke="#2f4a1c" stroke-width="1.2"><circle cx="9" cy="21" r="7.5" fill="#8db457"/><circle cx="25" cy="21" r="7.5" fill="#8db457"/><circle cx="17" cy="9" r="7.5" fill="#9cc163"/></g><g fill="none" stroke="#5c8434" stroke-width="1"><circle cx="9" cy="21" r="3.5"/><circle cx="25" cy="21" r="3.5"/><circle cx="17" cy="9" r="3.5"/></g></svg>';
+const TAS_ENRU='<svg viewBox="0 0 34 30"><g stroke="#000" stroke-width="1.2"><circle cx="9" cy="21" r="7.5" fill="#2b2b2b"/><circle cx="25" cy="21" r="7.5" fill="#2b2b2b"/><circle cx="17" cy="9" r="7.5" fill="#3a3a3a"/></g><g fill="none" stroke="#777" stroke-width="1"><circle cx="9" cy="21" r="3.5"/><circle cx="25" cy="21" r="3.5"/><circle cx="17" cy="9" r="3.5"/></g></svg>';
+const PRODS=['Paille','Foin','Enrubannage'];
+const tasIco=pr=>pr==='Foin'||pr==='Regain'?TAS_FOIN:pr==='Enrubannage'||pr==='Ensilage'?TAS_ENRU:TAS_PAILLE;
+const svgS=(s,w,h)=>s.replace('<svg','<svg width="'+w+'" height="'+h+'"');
 const ICO=(k,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${typeOf(k).i}</svg>`;
 
 /* unités fertilisantes apportées (kg/ha) */
@@ -448,7 +458,7 @@ function summary(iv){const d=iv.data||{},t=iv.type;const u=d.unite?' '+d.unite:'
   else if(t==='chaux'){if(d.prod)out.push(d.prod);if(d.dose)out.push(fmt(d.dose,1)+' t/ha')}
   else if(t==='phyto'){if(d.cible)out.push(d.cible);(d.prods||[]).filter(p=>p.nom).forEach(p=>out.push(`${p.nom}${p.dose?' '+fmt(p.dose,2)+' '+(p.unite||'L/ha'):''}`));if(d.visee)out.push(d.visee)}
   else if(t==='irrig'){if(d.dose)out.push(fmt(d.dose)+' mm')}
-  else if(t==='fourrage'){if(d.op)out.push(d.op);if(d.coupe)out.push(fmt(d.coupe)+'e coupe');if(d.bottes)out.push(fmt(d.bottes)+' bottes');if(d.qte)out.push(fmt(d.qte,1)+' t MS/ha')}
+  else if(t==='fourrage'){if(d.op)out.push(d.op);if(d.four)out.push(d.four==='Paille'&&d.orig?'Paille '+(/^[AEIOUÉ]/.test(d.orig)?'d\'':'de ')+d.orig.toLowerCase():d.four);if(d.coupe)out.push(fmt(d.coupe)+'e coupe');if(d.bottes)out.push(fmt(d.bottes)+' bottes');if(d.qte)out.push(fmt(d.qte,1)+' t MS/ha')}
   else if(t==='recolte'){if(d.cult)out.push(d.cult);if(d.rdt)out.push(fmt(d.rdt,1)+u);if(d.hum)out.push(fmt(d.hum,1)+' % H₂O');if(d.prot)out.push(fmt(d.prot,1)+' % prot.')}
   else if(t==='obs'){if(d.stade)out.push(d.stade);if(d.pression)out.push('pression '+d.pression.toLowerCase());if(d.obs)out.push(d.obs)}
   else if(t==='autre'){if(d.lib)out.push(d.lib)}
@@ -472,8 +482,8 @@ let showNames=ls.get('cw-names')!=='0';
 function applyNames(){if(showNames){if(!map.hasLayer(namesLayer))namesLayer.addTo(map)}else{map.removeLayer(namesIGN);map.removeLayer(namesEsri)}$('#namesBtn').classList.toggle('on',showNames)}
 $('#namesBtn').onclick=()=>{showNames=!showNames;ls.set('cw-names',showNames?'1':'0');applyNames();toast(showNames?'Noms des lieux affichés':'Noms des lieux masqués')};
 applyNames();
-const vec=L.layerGroup().addTo(map);
-const feats=new Map();let curId=null,selMode=false;const sel=new Set();
+const vec=L.layerGroup().addTo(map),tasLayer=L.layerGroup().addTo(map);
+const feats=new Map();let curId=null,selMode=false;const sel=new Set();let placeTas=null;
 
 const rec=key=>{const id=PK.get(key);return id?PARCELS[id]:null};
 const campOf=(p,c=CAMP)=>(p&&p.camp&&p.camp[c])||{};
@@ -490,7 +500,7 @@ function setLabel(id){const f=feats.get(id);if(!f)return;const p=rec(id);f.layer
 const relabel=()=>feats.forEach((f,id)=>setLabel(id));
 function addFeature(id,geo,props){if(feats.has(id))return;
   const layer=L.geoJSON({type:'Feature',geometry:geo,properties:{}},{style:()=>styleFor(id)});
-  layer.on('click',e=>{L.DomEvent.stop(e);if(selMode&&isMgr())return toggleSel(id);openSheet(id)});
+  layer.on('click',e=>{L.DomEvent.stop(e);if(placeTas)return askTas(e.latlng);if(selMode&&isMgr())return toggleSel(id);openSheet(id)});
   feats.set(id,{layer,geo,props:props||{}});layer.addTo(vec);setLabel(id)}
 function swapIfNeeded(fc){const c=map.getCenter();const f0=fc.features[0];if(!f0)return;let p=f0.geometry.coordinates;while(typeof p[0]!=='number')p=p[0];
   if(Math.abs(p[0]-c.lat)<1&&Math.abs(p[1]-c.lng)<1&&Math.abs(p[0]-c.lng)>1){const sw=a=>typeof a[0]==='number'?[a[1],a[0]]:a.map(sw);fc.features.forEach(f=>f.geometry.coordinates=sw(f.geometry.coordinates))}}
@@ -501,9 +511,9 @@ async function loadRPG(){if(!isMgr())return;
   try{const r=await fetch(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=RPG.LATEST:parcelles_graphiques&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326&COUNT=1500&BBOX=${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()},urn:ogc:def:crs:EPSG::4326`);
     if(r.ok){const j=await r.json();if(j.features){swapIfNeeded(j);j.features.forEach(f=>{const pr=f.properties||{};addFeature(String(pr.id_parcel??f.id),f.geometry,pr)});ok=true}}}catch(e){}
   loading=false;if(!ok){lastKey='';hint('Parcelles non chargées : vérifiez la connexion');return}hint()}
-function hint(t){const h=$('#hint');h.style.display=t?'block':'none';h.textContent=t||''}
+function hint(t){const h=$('#hint');if(placeTas)t='Touchez la carte à l\'endroit du tas';h.style.display=t?'block':'none';h.textContent=t||''}
 map.on('moveend',()=>{clearTimeout(loadRPG.t);loadRPG.t=setTimeout(loadRPG,250)});
-map.on('click',()=>{if(!selMode)closeSheet()});
+map.on('click',e=>{if(placeTas)return askTas(e.latlng);if(!selMode)closeSheet()});
 const surfOf=id=>{const p=rec(id);if(p)return+p.surface||0;const f=feats.get(id);return f?+f.props.surf_parc||0:0};
 $('#fitBtn').onclick=()=>{const g=L.featureGroup();feats.forEach((f,id)=>{if(rec(id))g.addLayer(L.geoJSON(f.geo))});if(g.getLayers().length)map.fitBounds(g.getBounds().pad(.2),{maxZoom:17});else toast('Aucune parcelle pour l\'instant')};
 
@@ -635,11 +645,11 @@ async function newParcel(key){if(rec(key))return rec(key);const f=feats.get(key)
   PARCELS[data.id]=data;PK.set(KEY(data),data.id);setLabel(key);restyle();return data}
 const ivsOf=(p,c=CAMP)=>p?Object.values(IVS).filter(i=>i.parcel_id===p.id&&(c==null||i.campagne===c)):[];
 const sortIv=(a,b)=>(a.status===b.status?0:a.status==='prevue'?-1:1)||(a.status==='prevue'?(a.date||'9999').localeCompare(b.date||'9999'):(b.date||'').localeCompare(a.date||''));
-function bilan(p,c=CAMP){const iv=ivsOf(p,c).filter(i=>i.status==='faite');const u={N:0,P:0,K:0,S:0,Mg:0};let cost=0,phyto=0,chaux=0,rdt=null,rdtU='',irr=0;const cibles={};
+function bilan(p,c=CAMP){const iv=ivsOf(p,c).filter(i=>i.status==='faite');const u={N:0,P:0,K:0,S:0,Mg:0};let cost=0,phyto=0,chaux=0,rdt=null,rdtU='',irr=0,bottes=0;const cibles={};
   iv.forEach(i=>{const x=units(i);if(x)Object.keys(u).forEach(k=>u[k]+=x[k]||0);const d=i.data||{};if(d.cout)cost+=+d.cout;
     if(i.type==='phyto'){phyto++;if(d.cible)cibles[d.cible]=(cibles[d.cible]||0)+1}if(i.type==='chaux')chaux+=num(d.dose)||0;if(i.type==='irrig')irr+=num(d.dose)||0;
-    if(i.type==='recolte'&&d.rdt){rdt=num(d.rdt);rdtU=d.unite||'q/ha'}});
-  return{n:iv.length,u,cost,phyto,cibles,chaux,rdt,rdtU,irr}}
+    if(i.type==='recolte'&&d.rdt){rdt=num(d.rdt);rdtU=d.unite||'q/ha'}if(i.type==='fourrage')bottes+=num(d.bottes)||0});
+  return{n:iv.length,u,cost,phyto,cibles,chaux,rdt,rdtU,irr,bottes}}
 function renderSheet(){if(!curId)return;const key=curId,p=rec(key),f=feats.get(key),pr=f?f.props:{};const mgr=isMgr();
   $('#rename').style.display=p&&mgr?'grid':'none';
   if(!p){if(!mgr)return closeSheet();$('#pName').textContent='Parcelle du registre';$('#pMeta').textContent=`${fmt(+pr.surf_parc||0,2)} ha${rpgCult(pr)?' · '+rpgCult(pr):''}`;
@@ -657,25 +667,65 @@ function renderSheet(){if(!curId)return;const key=curId,p=rec(key),f=feats.get(k
    <div class="kpi k4"><div><b>${fmt(b.u.N)}</b><span>u N/ha</span></div><div><b>${fmt(b.u.P)}/${fmt(b.u.K)}</b><span>P/K u/ha</span></div><div><b>${b.phyto}</b><span>phyto</span></div><div><b>${b.rdt!=null?fmt(b.rdt,1):'—'}</b><span>${b.rdt!=null?esc(b.rdtU):'rendement'}</span></div></div>
    <div class="big" style="margin-bottom:10px"><button class="pri" id="pAdd">+ Saisir une intervention</button></div>
    <div class="sec" style="margin-top:4px">Interventions (${list.length})${b.cost?` · ${fmt(b.cost)} €/ha`:''}</div>
-   <div class="ivlist">${list.map(ivRow).join('')||'<div class="meta" style="padding:10px 0">Aucune intervention sur cette campagne.</div>'}</div>
+   <div class="ivlist">${list.map(i=>ivRow(i)).join('')||'<div class="meta" style="padding:10px 0">Aucune intervention sur cette campagne.</div>'}</div>
+   ${(()=>{const ts=tasOf(p),four=list.some(i=>i.type==='fourrage');if(!ts.length&&!four)return'';const bt=list.filter(i=>i.type==='fourrage'&&i.status==='faite').reduce((a,i)=>a+(num((i.data||{}).bottes)||0),0);
+     return`<div class="sec">Bottes et tas (${ts.length} tas · ${fmt(ts.reduce((a,t)=>a+t.n,0))} bottes${bt?' · '+fmt(bt)+' déclarées':''})</div>
+     <div class="box" style="padding:4px 14px">${ts.map(t=>`<div class="tasrow"><span style="width:26px">${svgS(tasIco(t.produit),26,22)}</span><div>${t.note?esc(t.note):esc(t.produit)}<div class="meta">posé par ${esc(nameOf(t.created_by))}</div></div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">${isMgr()||t.created_by===ME.id?'Modifier':'Voir'}</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Aucun tas posé.</div>'}</div>
+     <div class="acts" style="margin-bottom:6px"><button id="pTas">+ Poser un tas sur la carte</button></div>`})()}
    ${mgr?`<label class="fld" style="margin-top:14px"><span>Notes sur la parcelle</span><textarea id="pNote" placeholder="Accès, particularités, analyses de sol…">${esc(p.note||'')}</textarea></label>`:p.note?`<div class="sec">Notes</div><div class="box">${esc(p.note)}</div>`:''}
    <div class="acts"><a class="btn alt" style="height:auto;padding:8px 12px;font-size:14px;border-radius:10px;text-decoration:none" href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a>${mgr?'<button id="pHist">Historique toutes campagnes</button><button class="warn" id="pDel">Retirer la parcelle</button>':''}</div>`;
   $('#cPrev').onclick=()=>setCAMP(CAMP-1);$('#cNext').onclick=()=>setCAMP(CAMP+1);
   $('#pAdd').onclick=()=>newIv([p]);
-  $$('#shBody [data-iv]').forEach(x=>x.onclick=()=>openIv(x.dataset.iv));
+  bindRows('#shBody');const pt=$('#pTas');if(pt)pt.onclick=()=>startTas(p);$$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(b.dataset.t));
   if(mgr){$('#pCult').onchange=e=>setCamp(p,CAMP,{cult:e.target.value||undefined});$('#pVar').onchange=e=>setCamp(p,CAMP,{var:e.target.value.trim()||undefined});
     $('#pNote').onchange=e=>updP(p,{note:e.target.value});
     $('#pHist').onclick=()=>histModal(p);
     $('#pDel').onclick=()=>confirmBox(`Retirer « ${p.nom} » ?`,()=>{delete PARCELS[p.id];PK.delete(key);Object.values(IVS).forEach(i=>{if(i.parcel_id===p.id)delete IVS[i.id]});setLabel(key);closeSheet();restyle();refresh();db(sb.from('crop_parcels').delete().eq('id',p.id))},'Toutes ses interventions, toutes campagnes, seront supprimées pour tout le monde.')}}
 function ivRow(iv,showParcel){const t=typeOf(iv.type);const p=PARCELS[iv.parcel_id];const ws=(iv.team||[]).map(id=>MEMBERS.find(m=>m.user_id===id)).filter(Boolean);const late=iv.status==='prevue'&&iv.date&&iv.date<TODAY;
-  return`<button class="ivrow ${iv.status}" data-iv="${iv.id}"><span class="ti" style="background:${t.c}">${ICO(iv.type,17)}</span><div><div class="t">${esc(ivTitle(iv))}${showParcel&&p?` · <span style="font-weight:500">${esc(p.nom)}</span>`:''}</div><div class="d">${summary(iv)?esc(summary(iv)):'&nbsp;'}</div></div>
-   <div class="r"><div class="${late?'late':''}">${iv.status==='prevue'?(iv.date?(late?'en retard · ':'')+dMini(iv.date):'à planifier'):(iv.date?dMini(iv.date):'')}</div><span class="avs">${ws.slice(0,3).map(w=>`<span class="av" style="background:${w.color}" title="${esc(w.prenom)}">${esc(ini(w))}</span>`).join('')}</span></div></button>`}
-function openIv(id){const iv=IVS[id];if(!iv)return;const mine=isMgr()||(iv.team||[]).includes(ME.id)||iv.created_by===ME.id;
+  return`<div class="ivrow ${iv.status}" role="button" tabindex="0" data-iv="${iv.id}"><span class="ti" style="background:${t.c}">${ICO(iv.type,17)}</span><div><div class="t">${esc(ivTitle(iv))}${showParcel&&p?` · <span style="font-weight:500">${esc(p.nom)}</span>`:''}</div><div class="d">${summary(iv)?esc(summary(iv)):'&nbsp;'}</div></div>
+   <div class="r"><div class="${late?'late':''}">${iv.status==='prevue'?(iv.date?(late?'en retard · ':'')+dMini(iv.date):'à planifier'):(iv.date?dMini(iv.date):'')}</div><span class="avs">${ws.slice(0,3).map(w=>`<span class="av" style="background:${w.color}" title="${esc(w.prenom)}">${esc(ini(w))}</span>`).join('')}</span></div>${canDo(iv)?`<button class="okb" data-ok="${iv.id}" aria-label="Marquer comme fait">✓ Fait</button>`:''}</div>`}
+function bindRows(root){$$(root+' [data-iv]').forEach(x=>x.onclick=()=>openIv(x.dataset.iv));$$(root+' [data-ok]').forEach(b=>b.onclick=e=>{e.stopPropagation();quickDone(b.dataset.ok)})}
+function openIv(id){const iv=IVS[id];if(!iv)return;if(!isMgr()&&canDo(iv))return quickDone(id);const mine=isMgr()||(iv.team||[]).includes(ME.id)||iv.created_by===ME.id;
   if(mine)return ivForm({iv});
   modal(ivTitle(iv),`<div class="box">${esc(summary(iv)||'—')}<div class="meta" style="margin-top:6px">${iv.status==='prevue'?'Prévue':'Faite'}${iv.date?' le '+dLong(iv.date):''}${iv.done_by?' par '+esc(nameOf(iv.done_by)):''}</div>${iv.note?`<div style="margin-top:8px">${esc(iv.note)}</div>`:''}</div>`)}
 function histModal(p){const cs=[...new Set(Object.values(IVS).filter(i=>i.parcel_id===p.id).map(i=>i.campagne).concat(Object.keys(p.camp||{}).filter(k=>/^\d{4}$/.test(k)).map(Number)))].sort((a,b)=>b-a);
   modal(`Historique · ${p.nom}`,cs.map(c=>{const b=bilan(p,c);return`<div class="box"><div style="display:flex;justify-content:space-between"><b>${campL(c)} · ${esc(cultOf(p,c)||'—')}</b><span class="meta">${b.rdt!=null?fmt(b.rdt,1)+' '+esc(b.rdtU):''}</span></div><div class="meta">${b.n} intervention${b.n>1?'s':''} · ${fmt(b.u.N)} u N · ${b.phyto} phyto${b.cost?' · '+fmt(b.cost)+' €/ha':''}${campOf(p,c).var?' · '+esc(campOf(p,c).var):''}</div></div>`}).join('')||'<div class="meta">Aucun historique.</div>')}
-function setCAMP(c){CAMP=c;ls.set('cw-camp',c);relabel();restyle();if(curId)renderSheet();refresh()}
+function setCAMP(c){CAMP=c;ls.set('cw-camp',c);relabel();restyle();renderTas();if(curId)renderSheet();refresh()}
+
+/* ================= tas de bottes ================= */
+const tasOf=p=>p?Object.values(TAS).filter(t=>t.parcel_id===p.id&&t.campagne===CAMP):[];
+const lastFour=p=>{const f=ivsOf(p).filter(i=>i.type==='fourrage'&&i.data&&i.data.four).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];return f?f.data.four:null};
+function renderTas(){tasLayer.clearLayers();Object.values(TAS).forEach(t=>{const p=PARCELS[t.parcel_id];if(!p||t.campagne!==CAMP)return;
+  const m=L.marker([t.lat,t.lng],{icon:L.divIcon({className:'',html:`<div class="tas">${tasIco(t.produit)}<b>${fmt(t.n)}</b></div>`,iconSize:[34,30],iconAnchor:[17,15]})}).addTo(tasLayer);
+  m.on('click',e=>{L.DomEvent.stop(e);editTas(t.id)})})}
+function startTas(p){placeTas=p.id;closeSheet(true);if($('#v-map').classList.contains('on')===false)show('map');hint();toast('Touchez la carte à l\'endroit du tas')}
+function prodChips(cur,id){return`<div class="chips" id="${id}">${PRODS.map(x=>`<button class="chip ${x===cur?'on':''}" data-pr="${x}" style="padding-left:8px"><span style="width:26px;display:inline-block">${svgS(tasIco(x),26,22)}</span>${x}</button>`).join('')}</div>`}
+function bindChips(id){$$('#'+id+' .chip').forEach(b=>b.onclick=()=>{$$('#'+id+' .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on')})}
+function askTas(ll){const p=PARCELS[placeTas];placeTas=null;hint();if(!p)return;const pr0=lastFour(p)==='Foin'||lastFour(p)==='Regain'?'Foin':/Enrub|Ensil/.test(lastFour(p)||'')?'Enrubannage':'Paille';
+  modal('Nouveau tas · '+p.nom,`${fld('tN','Nombre de bottes dans ce tas','','number','inputmode="numeric" autofocus')}<div class="sec" style="margin-top:0">Quoi ?</div>${prodChips(pr0,'tPr')}${fld('tNote','Note (accès, bâche…)','')}`,()=>{
+    const n=parseInt($('#tN').value,10);if(!n){toast('Indiquez le nombre de bottes');return false}const produit=($('#tPr .chip.on')||{dataset:{pr:'Paille'}}).dataset.pr;
+    db(sb.from('crop_tas').insert({company_id:CO.id,parcel_id:p.id,campagne:CAMP,produit,lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),n,note:$('#tNote').value.trim()}).select().single(),r=>{TAS[r.id]=r;renderTas();openSheet(KEY(p))});
+    logEvent(p,'tas',`a posé un tas de ${n} bottes (${produit.toLowerCase()}) sur ${p.nom}`);toast('Tas ajouté')},'Ajouter',()=>openSheet(KEY(p)));bindChips('tPr')}
+function editTas(tid){const t=TAS[tid];if(!t)return;const p=PARCELS[t.parcel_id];const mine=isMgr()||t.created_by===ME.id;
+  modal('Tas de bottes · '+(p?p.nom:''),`${fld('tN','Nombre de bottes',t.n,'number',mine?'inputmode="numeric"':'disabled')}${mine?`<div class="sec" style="margin-top:0">Quoi ?</div>${prodChips(t.produit,'tPr')}`:`<p>${esc(t.produit)}</p>`}${fld('tNote','Note',t.note||'','text',mine?'':'disabled')}<div class="meta" style="margin:-4px 0 10px">Posé par ${esc(nameOf(t.created_by))}</div><div class="acts"><a class="btn alt" style="text-decoration:none;height:auto;padding:8px 12px;font-size:14px" href="https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}" target="_blank" rel="noopener">Itinéraire vers ce tas</a>${mine?'<button id="tDel" class="warn">Supprimer le tas</button>':''}</div>`,mine?()=>{
+    const n=parseInt($('#tN').value,10)||t.n,note=$('#tNote').value.trim(),produit=($('#tPr .chip.on')||{dataset:{pr:t.produit}}).dataset.pr;Object.assign(t,{n,note,produit});renderTas();if(curId)renderSheet();
+    db(sb.from('crop_tas').update({n,note,produit}).eq('id',tid))}:null);if(mine)bindChips('tPr');
+  const d=$('#tDel');if(d)d.onclick=()=>{delete TAS[tid];renderTas();$('#modal').classList.remove('on');if(curId)renderSheet();db(sb.from('crop_tas').delete().eq('id',tid))}}
+
+/* ================= validation rapide (salarié) ================= */
+const canDo=iv=>iv.status==='prevue'&&(isMgr()||(iv.team||[]).includes(ME.id));
+function quickDone(id){const iv=IVS[id];if(!iv)return;const p=PARCELS[iv.parcel_id];if(!p)return;const four=iv.type==='fourrage';const tasN=Object.values(TAS).filter(t=>t.parcel_id===p.id&&t.campagne===iv.campagne).reduce((a,t)=>a+t.n,0);
+  modal('Terminer la tâche',`<div class="ivhead"><span class="ti" style="background:${typeOf(iv.type).c}">${ICO(iv.type,18)}</span><div><b>${esc(ivTitle(iv))} · ${esc(p.nom)}</b><div class="meta">${fmt(p.surface,2)} ha${summary(iv)?' · '+esc(summary(iv)):''}</div></div></div>
+   ${iv.note?`<div class="box">${esc(iv.note)}</div>`:''}
+   ${fld('qD','Fait le',TODAY,'date')}
+   ${four?`<div class="sec" style="margin-top:0">Type de fourrage</div>${prodChips(/Foin|Regain/.test((iv.data||{}).four||'')?'Foin':/Enrub|Ensil/.test((iv.data||{}).four||'')?'Enrubannage':'Paille','qPr')}${fld('qB','Nombre de bottes',(iv.data||{}).bottes||tasN||'','number','inputmode="numeric"')}`:''}
+   <div class="acts" style="margin-top:0"><button id="qEdit">Modifier les doses ou détails</button></div>`,()=>{
+    const date=$('#qD').value||TODAY;const data=Object.assign({},iv.data||{});
+    if(four){const b=parseInt($('#qB').value,10);if(b)data.bottes=b;const pr=$('#qPr .chip.on');if(pr&&!(data.four&&(data.four===pr.dataset.pr||(pr.dataset.pr==='Foin'&&data.four==='Regain')||(pr.dataset.pr==='Enrubannage'&&data.four==='Ensilage'))))data.four=pr.dataset.pr}
+    const f={status:'faite',date,done_at:date,done_by:ME.id,data};Object.assign(iv,f);afterIv();
+    db(sb.from('crop_interventions').update(f).eq('id',iv.id));
+    logEvent(p,'done',`a terminé : ${ivTitle(iv)} sur ${p.nom}${summary(iv)?' ('+summary(iv)+')':''}`);toast(isMgr()?'Tâche terminée':'Tâche terminée, le patron est prévenu')},'✓ C\'est fait');
+  if(four)bindChips('qPr');$('#qEdit').onclick=()=>{$('#modal').classList.remove('on');setTimeout(()=>ivForm({iv}),60)}}
 
 /* ================= sélection multiple ================= */
 function toggleSel(key){sel.has(key)?sel.delete(key):sel.add(key);restyle();selbar();hint()}
@@ -713,7 +763,7 @@ function renderPlan(){const all=Object.values(IVS).filter(i=>PARCELS[i.parcel_id
    ${activityHTML()}`;
   $('#wP').onclick=()=>{wkOff--;renderPlan()};$('#wN').onclick=()=>{wkOff++;renderPlan()};
   $('#goSel').onclick=()=>{show('map');setSel(true);$('#fitBtn').click()};
-  $$('#planPage [data-iv]').forEach(b=>b.onclick=()=>openIv(b.dataset.iv))}
+  bindRows('#planPage')}
 function renderMine(){const all=Object.values(IVS).filter(i=>PARCELS[i.parcel_id]);
   const mine=all.filter(i=>i.status==='prevue'&&(i.team||[]).includes(ME.id)).sort(sortIv);const today=mine.filter(i=>i.date&&i.date<=TODAY),next=mine.filter(i=>!(i.date&&i.date<=TODAY));
   const done=all.filter(i=>i.status==='faite'&&i.done_by===ME.id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,20);
@@ -728,7 +778,7 @@ function renderMine(){const all=Object.values(IVS).filter(i=>PARCELS[i.parcel_id
   $('#mAdd').onclick=()=>{const ps=Object.values(PARCELS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr',{numeric:true}));if(!ps.length)return toast('Aucune parcelle pour l\'instant');
     modal('Sur quelle parcelle ?',ps.map(p=>`<button class="row" data-pp="${p.id}"><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,2)} ha · ${esc(cultOf(p)||'—')}${gpsPos&&feats.get(KEY(p))?' · '+distTo(KEY(p)):''}</div></div></button>`).join(''));
     $$('#mbox [data-pp]').forEach(b=>b.onclick=()=>{$('#modal').classList.remove('on');setTimeout(()=>newIv([PARCELS[b.dataset.pp]]),60)})};
-  $$('#planPage [data-iv]').forEach(b=>b.onclick=()=>openIv(b.dataset.iv))}
+  bindRows('#planPage')}
 function activityHTML(){const ev=EVENTS.slice(0,15);if(!ev.length)return'';
   return`<div class="sec">Activité récente</div><div class="day">${ev.map(e=>`<div class="job" style="cursor:default"><span class="av" style="background:${(MEMBERS.find(m=>m.user_id===e.actor)||{}).color||'#5a5a52'}">${esc(ini(MEMBERS.find(m=>m.user_id===e.actor)||{prenom:'?'}))}</span><div><div class="t" style="font-weight:500;font-size:14px">${esc(nameOf(e.actor))} ${esc(e.text)}</div><div class="d">${new Date(e.created_at).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div></div>`).join('')}</div>`}
 
@@ -741,8 +791,8 @@ function renderBilan(){const ps=Object.values(PARCELS).sort((a,b)=>a.nom.localeC
    <div class="kpi"><div><b>${fmt(tot,1)} ha</b><span>${ps.length} parcelle${ps.length>1?'s':''}</span></div><div><b>${nIv}</b><span>interventions faites</span></div><div><b>${fmt(wN)}</b><span>u N/ha en moyenne</span></div></div>
    <div class="sec">Assolement</div><div class="box">${asL.map(([c,s])=>`<div class="asrow"><i style="background:${cultCol(c)||'#ddd'}"></i><span>${esc(c)}</span><b>${fmt(s,1)} ha</b><span class="meta">${tot?fmt(s/tot*100):0} %</span></div><div class="asbar"><span style="width:${tot?s/tot*100:0}%;background:${cultCol(c)||'#ccc'}"></span></div>`).join('')||'<div class="meta">Aucune parcelle.</div>'}</div>
    <div class="sec">Par parcelle</div>
-   <div class="tbl"><table><thead><tr><th>Parcelle</th><th>Culture</th><th>ha</th><th>N</th><th>P</th><th>K</th><th>Phyto</th><th>Rdt</th><th>€/ha</th></tr></thead><tbody>
-   ${rows.map(r=>`<tr data-go="${esc(KEY(r.p))}"><td>${esc(r.p.nom)}</td><td>${esc(r.c||'—')}</td><td>${fmt(r.p.surface,2)}</td><td>${fmt(r.b.u.N)}</td><td>${fmt(r.b.u.P)}</td><td>${fmt(r.b.u.K)}</td><td>${r.b.phyto}</td><td>${r.b.rdt!=null?fmt(r.b.rdt,1)+' '+esc(r.b.rdtU):'—'}</td><td>${r.b.cost?fmt(r.b.cost):'—'}</td></tr>`).join('')}
+   <div class="tbl"><table><thead><tr><th>Parcelle</th><th>Culture</th><th>ha</th><th>N</th><th>P</th><th>K</th><th>Phyto</th><th>Rdt</th><th>Bottes</th><th>€/ha</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr data-go="${esc(KEY(r.p))}"><td>${esc(r.p.nom)}</td><td>${esc(r.c||'—')}</td><td>${fmt(r.p.surface,2)}</td><td>${fmt(r.b.u.N)}</td><td>${fmt(r.b.u.P)}</td><td>${fmt(r.b.u.K)}</td><td>${r.b.phyto}</td><td>${r.b.rdt!=null?fmt(r.b.rdt,1)+' '+esc(r.b.rdtU):'—'}</td><td>${r.b.bottes?fmt(r.b.bottes):'—'}</td><td>${r.b.cost?fmt(r.b.cost):'—'}</td></tr>`).join('')}
    </tbody></table></div>
    <div class="sec">Exports</div>
    <div class="acts" style="margin-top:0"><button id="xReg">Registre des interventions (CSV)</button><button id="xPhy">Registre phyto (CSV)</button><button id="xBil">Bilan par parcelle (CSV)</button></div>
@@ -833,7 +883,7 @@ function notify(text){toast(text);try{if(navigator.vibrate)navigator.vibrate(120
 const SB_URL='https://pubeyoebhqsmuyfmxfpc.supabase.co',SB_KEY='sb_publishable_XTFXuhtOcRJr6ZCg2um0dA_9yG8Ac6E';
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,lock:async(name,acquireTimeout,fn)=>await fn()}});
 const TO=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
-let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},IVS={},EVENTS=[],PK=new Map(),chan=null;
+let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},IVS={},TAS={},EVENTS=[],PK=new Map(),chan=null;
 const isMgr=()=>ROLE==='owner'||ROLE==='associe';
 const KEY=p=>p.rpg_id||('p:'+p.id);
 const nameOf=uid=>{if(uid===ME?.id)return ME.prenom||'Moi';const m=MEMBERS.find(x=>x.user_id===uid);return m?(m.prenom||'Quelqu\'un'):'Quelqu\'un'};
@@ -841,12 +891,12 @@ function db(q,ok){Promise.resolve(q).then(({data,error})=>{if(error){toast('Erre
 function logEvent(p,kind,text,target){const row={company_id:CO.id,parcel_id:p?p.id:null,actor:ME.id,kind,text,target:target&&target.length?target:null,managers_only:!target&&!isMgr()};
   db(sb.from('crop_events').insert(row))}
 async function loadCompany(){const c=CO.id;
-  const [m,p,iv,e]=await Promise.all([sb.from('crop_members').select('*').eq('company_id',c),sb.from('crop_parcels').select('*').eq('company_id',c),sb.from('crop_interventions').select('*').eq('company_id',c).gte('campagne',CAMP_NOW-6),sb.from('crop_events').select('*').eq('company_id',c).order('created_at',{ascending:false}).limit(30)]);
+  const [m,p,iv,e,ta]=await Promise.all([sb.from('crop_members').select('*').eq('company_id',c),sb.from('crop_parcels').select('*').eq('company_id',c),sb.from('crop_interventions').select('*').eq('company_id',c).gte('campagne',CAMP_NOW-6),sb.from('crop_events').select('*').eq('company_id',c).order('created_at',{ascending:false}).limit(30),sb.from('crop_tas').select('*').eq('company_id',c).gte('campagne',CAMP_NOW-6)]);
   const ids=(m.data||[]).map(x=>x.user_id);const pr=ids.length?(await sb.from('profiles').select('*').in('user_id',ids)).data||[]:[];
   MEMBERS=(m.data||[]).map(x=>Object.assign({prenom:'',nom:'',tel:''},pr.find(y=>y.user_id===x.user_id)||{},x)).sort((a,b)=>({owner:0,associe:1,salarie:2}[a.role]-{owner:0,associe:1,salarie:2}[b.role]));
   ROLE=(MEMBERS.find(x=>x.user_id===ME.id)||{}).role;
   PARCELS={};PK=new Map();(p.data||[]).forEach(r=>{PARCELS[r.id]=r;PK.set(KEY(r),r.id)});
-  IVS={};(iv.data||[]).forEach(r=>IVS[r.id]=r);EVENTS=e.data||[];subscribe()}
+  IVS={};(iv.data||[]).forEach(r=>IVS[r.id]=r);TAS={};(ta.data||[]).forEach(r=>TAS[r.id]=r);EVENTS=e.data||[];subscribe()}
 function subscribe(){if(chan)sb.removeChannel(chan);const f=`company_id=eq.${CO.id}`;
   chan=sb.channel('cw-'+CO.id)
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_parcels',filter:f},pl=>{
@@ -854,6 +904,7 @@ function subscribe(){if(chan)sb.removeChannel(chan);const f=`company_id=eq.${CO.
       else{const r=pl.new;const k=KEY(r);PARCELS[r.id]=r;PK.set(k,r.id);if(!feats.has(k)&&r.geo)addFeature(k,r.geo,{surf_parc:r.surface});else setLabel(k)}
       restyle();if(curId)renderSheet();refresh()})
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_interventions',filter:f},pl=>{if(pl.eventType==='DELETE')delete IVS[pl.old.id];else IVS[pl.new.id]=pl.new;relabel();restyle();if(curId&&!$('#modal').classList.contains('on'))renderSheet();refresh()})
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_tas',filter:f},pl=>{if(pl.eventType==='DELETE')delete TAS[pl.old.id];else TAS[pl.new.id]=pl.new;renderTas();if(curId&&!$('#modal').classList.contains('on'))renderSheet()})
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'crop_events',filter:f},pl=>{const e=pl.new;EVENTS.unshift(e);EVENTS=EVENTS.slice(0,30);
       if(e.actor!==ME.id&&(isMgr()||!e.managers_only)&&(!e.target||e.target.includes(ME.id)||isMgr()))notify(`${nameOf(e.actor)} ${e.text}`);refresh()})
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_members',filter:f},async()=>{const rows=(await sb.from('crop_members').select('*').eq('company_id',CO.id)).data||[];
@@ -926,9 +977,9 @@ function legend(){const el=$('#legend');const c={};Object.values(PARCELS).forEac
 function show(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(v==='map')setTimeout(()=>map.invalidateSize(),50);if(v==='map'&&selMode)selbar();else $('#selbar').classList.remove('on');refresh()}
 const ICON={map:'<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.6 3.5 5.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',bilan:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
-function redraw(){vec.clearLayers();feats.clear();lastKey='';Object.values(PARCELS).forEach(p=>p.geo&&addFeature(KEY(p),p.geo,{surf_parc:p.surface}));restyle();legend();loadRPG()}
+function redraw(){vec.clearLayers();feats.clear();lastKey='';Object.values(PARCELS).forEach(p=>p.geo&&addFeature(KEY(p),p.geo,{surf_parc:p.surface}));restyle();renderTas();legend();loadRPG()}
 let booted=false;
-function boot(){closeSheet();setSel(false);
+function boot(){closeSheet();setSel(false);placeTas=null;
   const TB=isMgr()?[['map','Carte','map'],['plan','Planning','plan'],['bilan','Bilan','bilan'],['team','Équipe','team']]:[['map','Carte','map'],['plan','Mes tâches','list'],['team','Profil','me']];
   $('#tabs').innerHTML=TB.map(([v,l,i],k)=>`<button data-v="${v}" class="${k===0?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICON[i]}</svg>${l}</button>`).join('');
   $$('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
