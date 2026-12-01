@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f6f3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CropWork">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>CropWork Pro</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* VOICE  : outil de travail sobre, comme une appli native bien finie
+   IDEA   : une page de carnet propre posée sur la photo aérienne
+   PICTURE: la carte satellite plein écran, le reste en retrait
+   COLOUR : blanc cassé, encre presque noire, filets gris clairs ; la couleur vient des cultures
+   TYPE   : police système (SF Pro sur Apple), chiffres tabulaires, graisses 400/600 */
+:root{--bg:#f6f6f3;--card:#fff;--ink:#151515;--mute:#86867f;--line:#e8e7e2;--soft:#efeeea;--red:#b3261e;--g:#151515;--wheat:#151515;
+--t-sol:#8b6a4a;--t-semis:#4f7a5a;--t-ferti:#4a6b8c;--t-phyto:#9a4a3f;--t-recolte:#a8842e;--t-autre:#7a7a74;
+--r:14px;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:#e9e8e3;font:16px/1.45 var(--font);color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.app{position:relative;max-width:430px;height:100%;margin:0 auto;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+@media(min-width:700px){.app{height:min(900px,95vh);margin-top:2.5vh;border-radius:40px;box-shadow:0 0 0 1px #0000000f,0 30px 70px #00000026}}
+.view{position:absolute;inset:0 0 60px 0;display:none}
+.view.on{display:block}
+#map{position:absolute;inset:0;background:#cfd2cc}
+h1,h2,h3,.num{font-family:var(--font);font-weight:600;letter-spacing:-.02em}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* onglets */
+.tabs{position:absolute;left:0;right:0;bottom:0;height:60px;padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(3,1fr);background:#fffffff2;backdrop-filter:blur(20px);border-top:1px solid var(--line);z-index:900}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mute);font-size:11px;font-weight:500}
+.tabs button svg{width:22px;height:22px;stroke-width:1.7}
+.tabs button.on{color:var(--ink)}
+/* barre haute carte */
+.top{position:absolute;top:0;left:0;right:0;z-index:700;padding:calc(env(safe-area-inset-top) + 12px) 12px 0;display:flex;gap:8px}
+.search{flex:1;position:relative}
+.search input{width:100%;height:44px;border-radius:12px;border:0;padding:0 14px 0 40px;background:#fffffff5;box-shadow:0 1px 2px #0000001a,0 4px 16px #0000001a}
+.search input::placeholder{color:var(--mute)}
+.search svg{position:absolute;left:13px;top:12px;width:19px;height:19px;color:var(--mute)}
+.sug{position:absolute;top:50px;left:0;right:0;background:#fff;border-radius:12px;box-shadow:0 8px 30px #00000026;overflow:hidden}
+.sug button{display:block;width:100%;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.fab{width:44px;height:44px;border-radius:12px;background:#fffffff5;box-shadow:0 1px 2px #0000001a,0 4px 16px #0000001a;display:grid;place-items:center;color:var(--ink)}
+.fab svg{width:20px;height:20px;stroke-width:1.8}
+.side{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 66px);z-index:700;display:flex;flex-direction:column;gap:8px}
+.fab.on{background:var(--ink);color:#fff}
+.hint{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;z-index:650;background:#151515e6;backdrop-filter:blur(10px);color:#fff;padding:9px 14px;border-radius:10px;font-size:13.5px;width:max-content;max-width:92%;text-align:center}
+.legend{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 66px);z-index:650;background:#fffffff2;border-radius:10px;padding:7px 10px;font-size:12px;box-shadow:0 1px 2px #0000001a,0 4px 16px #00000014;max-width:150px;color:#3a3a36}
+.legend div{display:flex;align-items:center;gap:7px;line-height:1.7}
+.legend i{width:9px;height:9px;border-radius:50%;flex:none}
+.leaflet-control-attribution{font-size:9.5px!important;background:#ffffffb0!important}
+.lbl{background:none;border:0;box-shadow:none;color:#fff;font:600 11.5px var(--font);text-shadow:0 1px 2px #000c;white-space:nowrap}
+.lbl::before{display:none}
+/* fiche parcelle */
+.sheet{position:absolute;left:0;right:0;bottom:60px;z-index:800;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -1px 0 #0000000d,0 -12px 40px #00000026;transform:translateY(calc(100% + 90px));visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s;display:flex;flex-direction:column;max-height:calc(100% - 60px)}
+.sheet.open{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.8,.2,1);height:58%}
+.sheet.open~.hint,.app.sheet-on .hint{display:none!important}
+.sheet.full{height:calc(100% - 60px - env(safe-area-inset-top) - 8px)}
+.grab{padding:8px 0 4px;display:grid;place-items:center;width:100%}
+.grab span{width:36px;height:5px;border-radius:9px;background:#d6d5cf}
+.sh-head{padding:4px 18px 12px;display:flex;gap:8px;align-items:flex-start}
+.sh-head h2{margin:0;font-size:24px;line-height:1.15}
+.meta{color:var(--mute);font-size:13.5px}
+.x{width:36px;height:36px;border-radius:50%;background:var(--soft);display:grid;place-items:center;flex:none;color:var(--ink)}
+.x svg{width:16px;height:16px}
+.seasons{display:flex;gap:6px;overflow-x:auto;padding:0 18px 14px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.seasons button{flex:none;scroll-snap-align:start;padding:7px 13px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;white-space:nowrap;text-align:left}
+.seasons button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.seasons button small{display:block;font-size:11.5px;font-weight:400;opacity:.65}
+.sh-body{overflow-y:auto;padding:0 18px 90px;flex:1}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 4px;margin-bottom:16px}
+.sum div{padding:0 8px;border-left:1px solid var(--line)}
+.sum div:first-child{border:0}
+.sum b{display:block;font-size:19px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.sum span{font-size:11.5px;color:var(--mute)}
+.crop{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:14.5px}
+.crop select{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px}
+.crop .prev{color:var(--mute);font-size:13.5px}
+.month{font-size:12.5px;font-weight:600;color:var(--mute);margin:18px 0 8px;text-transform:capitalize}
+.iv{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px;overflow:hidden}
+.iv>button{display:flex;gap:12px;width:100%;text-align:left;padding:11px 12px;align-items:center}
+.ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--soft)}
+.ic svg{width:18px;height:18px;stroke-width:1.8}
+.iv .t{font-weight:600;font-size:15px;line-height:1.25}
+.iv .d{color:var(--mute);font-size:13.5px}
+.iv .dt{margin-left:auto;text-align:right;font-size:13px;white-space:nowrap;color:var(--mute)}
+.det{display:none;padding:2px 14px 14px 58px;font-size:14px}
+.iv.x2 .det{display:block}
+.det dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+.det dt{color:var(--mute)}.det dd{margin:0;font-weight:500}
+.del{margin-top:10px;color:var(--red);font-weight:500;font-size:14px;padding:6px 0}
+.plan{border:1px dashed #d3d2cb;border-radius:var(--r);padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;gap:12px}
+.plan .ic{opacity:.6}
+.plan .add{margin-left:auto;border:1px solid var(--ink);color:var(--ink);font-weight:600;border-radius:9px;padding:6px 11px;font-size:13.5px;white-space:nowrap}
+.cta{position:absolute;left:18px;right:18px;bottom:14px;height:50px;border-radius:13px;background:var(--ink);color:#fff;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 20px #00000026}
+.cta svg{width:18px;height:18px}
+.empty{text-align:center;color:var(--mute);padding:28px 12px;font-size:14.5px}
+.empty b{color:var(--ink);font-weight:600}
+.empty button{margin:12px 4px 0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-weight:600;color:var(--ink);font-size:14px}
+.note{font-size:12px;color:var(--mute);margin:16px 0 0}
+/* pages */
+.page{overflow-y:auto;height:100%;padding:calc(env(safe-area-inset-top) + 22px) 18px 30px}
+.page h1{font-size:32px;line-height:1.1;margin:0 0 2px}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:18px 0 14px;padding:12px 0}
+.kpi div{padding:0 14px;border-left:1px solid var(--line)}
+.kpi div:first-child{border:0}
+.kpi b{display:block;font-size:21px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.kpi span{font-size:12px;color:var(--mute)}
+.row{flex:1;display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:6px;width:100%;text-align:left}
+.sw{width:12px;height:36px;border-radius:4px;flex:none}
+.row .t{font-weight:600;font-size:16px;line-height:1.25}
+.row .d{color:var(--mute);font-size:13.5px}
+.row .r{margin-left:auto;text-align:right;font-size:16px;font-weight:600;white-space:nowrap}
+.row .r small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+.filters{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;scrollbar-width:none}
+.filters button{flex:none;padding:7px 13px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:13.5px}
+.filters button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn{height:46px;border-radius:12px;background:var(--ink);color:#fff;font-weight:600;padding:0 18px;display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.btn svg{width:18px;height:18px}
+.mach{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px;overflow:hidden}
+.mach>button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 14px}
+.mi{width:44px;height:44px;border-radius:12px;background:var(--soft);color:var(--ink);display:grid;place-items:center;flex:none}
+.mi svg{width:26px;height:26px;stroke-width:1.5}
+.mach .body{display:none;padding:0 14px 14px;border-top:1px solid var(--line)}
+.mach.x2 .body{display:block}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:14px 0}
+.facts div{background:var(--card);padding:9px 10px}
+.facts b{display:block;font-size:16px;font-weight:600;white-space:nowrap}
+.facts span{font-size:11.5px;color:var(--mute)}
+.rep{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rep b{font-weight:500}
+.rep:last-of-type{border:0}
+.rep .c{margin-left:auto;font-weight:600;white-space:nowrap}
+.bar{height:3px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:#9a9a92}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.acts button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;font-weight:500;font-size:14px;color:var(--ink)}
+.acts .warn{color:var(--red)}
+.acts .pri{background:var(--ink);border-color:var(--ink);color:#fff}
+/* modale */
+.modal{position:absolute;inset:0;z-index:1000;background:#00000052;display:none;align-items:flex-end}
+.modal.on{display:flex}
+.mbox{background:var(--bg);width:100%;max-height:92%;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
+.mbox h3{font-size:21px;margin:0 0 14px}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.types button{border:1px solid var(--line);border-radius:12px;padding:9px 4px;font-size:12.5px;font-weight:500;display:flex;flex-direction:column;align-items:center;gap:5px;background:var(--card)}
+.types button .ic{width:30px;height:30px}
+.types button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.fld{display:block;margin-bottom:12px}
+.fld span{display:block;font-size:12.5px;color:var(--mute);font-weight:500;margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
+.fld textarea{height:72px;padding:10px 12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.calc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px;color:#3a3a36}
+.mfoot{display:flex;gap:8px;margin-top:8px}.mfoot .btn{flex:1;justify-content:center}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:#151515ee;color:#fff;padding:10px 16px;border-radius:10px;z-index:1300;font-size:14px;display:none;max-width:90%}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+/* ---- version ordinateur ---- */
+@media (min-width:900px){
+ body{background:var(--bg)}
+ .app{max-width:none;height:100vh;margin:0;border-radius:0;box-shadow:none}
+ .tabs{top:0;bottom:0;left:0;right:auto;width:92px;height:auto;padding:22px 0 0;grid-template-columns:1fr;grid-auto-rows:76px;align-content:start;border-top:0;border-right:1px solid var(--line);background:var(--card)}
+ .tabs button{font-size:12px;border-radius:14px;margin:0 10px}
+ .tabs button.on{background:var(--soft)}
+ .view{inset:0 0 0 92px}
+ .top{max-width:560px;padding:18px 18px 0}
+ .side{right:18px;top:18px;transition:right .3s}
+ .app.sheet-on .side{right:470px}
+ .legend{left:18px;top:76px}
+ .sheet{left:auto;right:16px;top:16px;bottom:16px;width:440px;max-height:none;border-radius:18px;transform:translateX(calc(100% + 40px))}
+ .sheet.open,.sheet.full{height:auto;transform:none}
+ .grab{display:none}
+ .sh-head{padding-top:18px}
+ .selbar{left:50%;right:auto;transform:translateX(-50%);bottom:28px;width:min(640px,80%)}
+ .hint{bottom:28px}
+ .toast{bottom:28px}
+ .page{max-width:1080px;margin:0 auto;padding:40px 40px 60px}
+ .page h1{font-size:40px}
+ .modal{align-items:center;justify-content:center}
+ .mbox{max-width:560px;border-radius:18px;max-height:86vh}
+ .login{align-items:center}
+ .login>*{width:100%;max-width:420px}
+ #v-plan .day,#teamPage .wk{max-width:none}
+}
+@media (min-width:1300px){#planPage .week~.day{display:inline-block;vertical-align:top;width:calc(50% - 6px);margin-right:6px}}
+
+
+/* ---- PailleWork : ajouts ---- */
+.brand{font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.01em}
+.selbar{position:absolute;left:10px;right:10px;bottom:70px;z-index:850;background:#151515f2;backdrop-filter:blur(14px);color:#fff;border-radius:16px;padding:10px 10px 10px 14px;display:none;align-items:center;gap:6px;flex-wrap:wrap;box-shadow:0 10px 30px #0004}
+.selbar.on{display:flex}
+.selbar .lab{flex:1 1 100%;font-size:13.5px;opacity:.85;margin-bottom:2px}
+.selbar button{background:#ffffff1f;border-radius:10px;padding:8px 11px;font-size:13.5px;font-weight:600;color:#fff}
+.selbar button.w{background:#fff;color:var(--ink)}
+.seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--soft);padding:3px;border-radius:11px;margin-bottom:14px}
+.seg button{padding:7px 2px;border-radius:8px;font-size:12px;font-weight:600;color:var(--mute);line-height:1.15}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0000001f}
+.seg i{display:block;width:8px;height:8px;border-radius:50%;margin:0 auto 3px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 11px 6px 6px;font-size:13.5px;font-weight:500}
+.chip.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.av{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:10.5px;font-weight:700;flex:none}
+.av.big{width:42px;height:42px;font-size:15px}
+.sec{font-size:12.5px;font-weight:600;color:var(--mute);margin:18px 0 8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
+.inl{display:flex;gap:8px;align-items:center}
+.inl input,.inl select{height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);width:100%}
+.tasrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.tasrow:last-child{border:0}
+.tasrow .c{margin-left:auto;font-weight:600}
+.tasrow button{color:var(--red);font-size:13px;padding:4px}
+.tas{position:relative;width:34px;height:30px}
+.tas svg{width:34px;height:30px;filter:drop-shadow(0 1px 2px #000a)}
+.tas b{position:absolute;right:-8px;top:-8px;background:#151515;color:#fff;font:600 10.5px var(--font);padding:2px 5px;border-radius:99px;border:1.5px solid #fff}
+.gps{width:16px;height:16px;border-radius:50%;background:#2f7cf6;border:3px solid #fff;box-shadow:0 0 0 1px #0003,0 2px 6px #0005}
+.day{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px;padding:10px 14px}
+.day.today{border-color:var(--ink)}
+.day h4{margin:0 0 4px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;text-transform:capitalize}
+.day h4 span{color:var(--mute);font-weight:500;text-transform:none}
+.job{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--line)}
+.job:first-of-type{border-top:0}
+.job .bar2{width:4px;align-self:stretch;border-radius:3px;flex:none}
+.job .t{font-weight:600;font-size:15px}
+.job .d{font-size:13px;color:var(--mute)}
+.job .avs{margin-left:auto;display:flex;gap:2px}
+.week{display:flex;align-items:center;justify-content:space-between;margin:14px 0 10px}
+.week b{font-weight:600}
+.week button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:18px}
+.wk{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px;overflow:hidden}
+.wk>button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 14px}
+.wk .body{display:none;padding:0 14px 14px;border-top:1px solid var(--line)}
+.wk.x2 .body{display:block}
+.code{font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em}
+.link{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--soft);font-size:13px;color:var(--mute)}
+.share{border-top:1px solid var(--line);padding:12px 0}
+.share:first-of-type{border:0}
+.share .acts a{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;font-weight:500;font-size:14px;color:var(--ink);text-decoration:none}
+.warnbox{background:#fff6e5;border:1px solid #f0dcae;border-radius:10px;padding:10px 12px;font-size:13px;color:#6b5320;margin-bottom:12px}
+.login{position:absolute;inset:0;z-index:1200;background:var(--bg);display:none;flex-direction:column;justify-content:center;padding:28px}
+.login.on{display:flex}
+.login h1{font-size:30px;margin:6px 0 4px}
+.login #pin{height:56px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:26px;text-align:center;letter-spacing:.4em;margin:22px 0 12px}
+.login .inl input{height:46px;font-size:16px;letter-spacing:normal;text-align:left}
+.big{display:flex;gap:8px}
+.big button{flex:1;height:50px;border-radius:12px;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card)}
+.big button.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.big a{flex:1;height:50px;border-radius:12px;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--ink);text-decoration:none}
+.kpi.k2{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.login{overflow-y:auto;background:#3a3020 url(../fond-telephone.jpg) center/cover no-repeat}@media (min-aspect-ratio:1/1){.login{background-image:url(../fond-ordi.jpg)}}.login>div{background:rgba(250,248,243,.94);border-radius:22px;padding:26px 24px;box-shadow:0 20px 60px #00000059;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.login form .fld input{height:48px}
+.login .box{margin-bottom:10px}
+
+/* ---- CropWork ---- */
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:6px}
+.tgrid button{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;font-weight:600;font-size:14px;text-align:left;line-height:1.2}
+.ti{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;flex:none}
+.ivhead{display:flex;gap:10px;align-items:center;margin:-4px 0 14px}
+.ivlist{border-top:1px solid var(--line)}
+.ivrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 0;border-bottom:1px solid var(--line)}
+.ivrow>div:nth-child(2){flex:1;min-width:0}
+.ivrow .t{font-weight:600;font-size:15px}
+.ivrow .d{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ivrow .r{text-align:right;font-size:12.5px;color:var(--mute);flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.ivrow.prevue .ti{opacity:.55;outline:2px dashed currentColor;outline-offset:-2px}
+.ivrow.prevue .t::after{content:" · à faire";font-weight:500;color:#b07a12;font-size:12.5px}
+.late{color:var(--red);font-weight:600}
+.day .ivrow{border-bottom:0;border-top:1px solid var(--line)}
+.prow{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) 30px;gap:6px;margin-bottom:6px}
+.prow input,.prow select{height:40px;border:1px solid var(--line);border-radius:9px;padding:0 9px;background:var(--card);min-width:0;font-size:15px}
+.prow input[data-p=amm]{grid-column:1 / 4}
+.prow .px{grid-row:1;grid-column:4;font-size:20px;color:var(--mute)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fld .inl input{flex:1;min-width:0}
+.fld select.u{width:auto;flex:none;padding:0 8px}
+.fld .u{flex:none}
+.calc{margin:-2px 0 12px;font-size:13px;color:var(--ink)}
+.calc:empty{display:none}
+.campbar{display:flex;align-items:center;justify-content:space-between;background:var(--soft);border-radius:11px;padding:4px;margin:0 0 10px}
+.campbar button{width:36px;height:30px;border-radius:8px;font-size:20px;line-height:1}
+.campbar b{font-size:14px}
+.kpi.k4{grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 12px}
+.kpi.k4 b{font-size:17px}
+.asrow{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:6px}
+.asrow i{width:12px;height:12px;border-radius:3px;flex:none}
+.asrow span:nth-of-type(1){flex:1}
+.asbar{height:5px;background:var(--soft);border-radius:3px;margin:4px 0 6px}
+.asbar span{display:block;height:100%;border-radius:3px}
+.tbl{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.tbl table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+.tbl th{text-align:left;font-weight:600;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--line);font-size:12px}
+.tbl td{padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl tr[data-go]{cursor:pointer}
+.tbl tbody tr:last-child td{border-bottom:0}
+.lgh{font-weight:600;margin-bottom:2px}
+#v-bilan .page{max-width:900px}
+@media (max-width:899px){.tabs{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <section class="view on" id="v-map">
+    <div id="map"></div>
+    <div class="top">
+      <div class="search" id="searchWrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Commune, lieu-dit, adresse…" autocomplete="off" aria-label="Rechercher un lieu">
+        <div class="sug" id="sug"></div>
+      </div>
+      <button class="fab" id="locate" aria-label="Ma position GPS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    </div>
+    <div class="side">
+      <button class="fab" id="layerBtn" aria-label="Changer de fond satellite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
+      <button class="fab" id="namesBtn" aria-label="Afficher ou masquer les noms des villes et lieux" title="Noms des lieux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 9 5l5 14M6 14h6M15 11c0-1.7 1.3-3 3-3s3 1.3 3 3v8M21 15c-1 0-3-.5-4.5.5S15 19 17.5 19c2 0 3.5-1.5 3.5-3"/></svg></button>
+      <button class="fab" id="selBtn" aria-label="Sélectionner plusieurs parcelles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></button>
+      <button class="fab" id="fitBtn" aria-label="Recentrer sur mes parcelles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="hint" id="hint" style="display:none"></div>
+    <div class="selbar" id="selbar"></div>
+
+    <div class="sheet" id="sheet" role="dialog" aria-label="Fiche parcelle">
+      <button class="grab" id="grab" aria-label="Agrandir ou réduire"><span></span></button>
+      <div class="sh-head">
+        <div style="flex:1"><h2 id="pName">Parcelle</h2><div class="meta" id="pMeta"></div></div>
+        <button class="x" id="rename" aria-label="Renommer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+        <button class="x" id="close" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="sh-body" id="shBody" style="padding-bottom:30px"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-plan"><div class="page" id="planPage"></div></section>
+  <section class="view" id="v-bilan"><div class="page" id="bilanPage"></div></section>
+  <section class="view" id="v-team"><div class="page" id="teamPage"></div></section>
+
+  <nav class="tabs" id="tabs"></nav>
+
+  <div class="login" id="login"></div>
+  <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+/* ================= utilitaires ================= */
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:d,minimumFractionDigits:d});
+const num=v=>{if(v===''||v==null)return null;const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?null:n};
+const iso=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)};
+const TODAY=iso(new Date());
+const dLong=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+const dShort=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+const dMini=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.k);toast.k=setTimeout(()=>t.style.display='none',2600)};
+const ini=w=>((w.prenom||'?')[0]+(w.nom||'')[0]||'').toUpperCase();
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const CODES={BTH:'Blé tendre d\'hiver',BTP:'Blé tendre de printemps',BDH:'Blé dur',ORH:'Orge d\'hiver',ORP:'Orge de printemps',TTH:'Triticale',AVH:'Avoine',AVP:'Avoine',SGH:'Seigle',CZH:'Colza',MIS:'Maïs grain',MIE:'Maïs ensilage',TRN:'Tournesol',PPH:'Prairie permanente',PTR:'Prairie temporaire',LUZ:'Luzerne',FVL:'Féverole',FEV:'Féverole',PHI:'Pois',PPR:'Pois',SOJ:'Soja',LIP:'Lin',BTN:'Betterave',PTC:'Pomme de terre',SOG:'Sorgho',CHV:'Chanvre',JAC:'Jachère'};
+const GROUPS={1:'Blé tendre d\'hiver',2:'Maïs grain',3:'Orge d\'hiver',4:'Autre céréale',5:'Colza',6:'Tournesol',8:'Pois',16:'Prairie temporaire',18:'Prairie permanente',19:'Prairie temporaire',11:'Jachère',28:'Autre'};
+const rpgCult=pr=>CODES[pr.code_cultu]||GROUPS[+pr.code_group]||pr.code_cultu||'';
+const roundGeo=g=>{const r=a=>typeof a[0]==='number'?[+a[0].toFixed(6),+a[1].toFixed(6)]:a.map(r);return g?{type:g.type,coordinates:r(g.coordinates)}:null};
+const centerOf=g=>L.geoJSON(g).getBounds().getCenter();
+const BASE=()=>location.href.split('#')[0].split('?')[0];
+const itin=g=>{const c=centerOf(g);return`https://www.google.com/maps/dir/?api=1&destination=${c.lat.toFixed(6)},${c.lng.toFixed(6)}`};
+
+/* ================= référentiel agronomique ================= */
+const CAMP_NOW=(()=>{const d=new Date();return d.getMonth()>=7?d.getFullYear()+1:d.getFullYear()})();
+let CAMP=+(ls.get('cw-camp')||CAMP_NOW);if(!(CAMP>2000))CAMP=CAMP_NOW;
+const campL=c=>`${c-1}-${String(c).slice(2)}`;
+const CULTS=[['Blé tendre d\'hiver','#d9b44a'],['Blé tendre de printemps','#e3c770'],['Blé dur','#c9962f'],['Orge d\'hiver','#e8d07a'],['Orge de printemps','#efdc98'],['Triticale','#c7a85a'],['Seigle','#b89a5c'],['Avoine','#d8c48c'],['Colza','#f2d33a'],['Maïs grain','#e08a2e'],['Maïs ensilage','#c96f1c'],['Tournesol','#f0a92e'],['Pois','#8fbf5a'],['Féverole','#6f9e48'],['Soja','#9ab34f'],['Lin','#7ea0d6'],['Betterave','#b0577a'],['Pomme de terre','#9b7b5b'],['Sorgho','#b5653a'],['Chanvre','#5f8f5a'],['Luzerne','#4fa36b'],['Prairie temporaire','#5aa05a'],['Prairie permanente','#3f8a4c'],['Couvert / CIPAN','#7fb88a'],['Jachère','#a7a79a'],['Autre','#8c8c8c']];
+const CCOL=Object.fromEntries(CULTS);
+const cultCol=c=>CCOL[c]||(c?'#8c8c8c':null);
+const T={
+ sol:{l:'Travail du sol',c:'#8b6a4a',i:'<path d="M3 17h18M5 17l3-9M10 17l3-9M15 17l3-9"/>',f:[
+   {k:'outil',l:'Outil',t:'sel',o:['Charrue','Déchaumeur à disques','Déchaumeur à dents','Cultivateur / chisel','Décompacteur','Herse rotative','Vibroculteur','Combiné de semis','Rouleau','Strip-till','Herse étrille','Houe rotative','Bineuse','Broyeur','Autre']},
+   {k:'prof',l:'Profondeur',t:'num',u:'cm'},{k:'pass',l:'Nombre de passages',t:'num'}]},
+ semis:{l:'Semis',c:'#4f7a5a',i:'<path d="M12 21V11M12 11c0-4 3-7 7-7 0 4-3 7-7 7ZM12 14c0-3-2.5-5.5-6-5.5 0 3.5 2.5 5.5 6 5.5Z"/>',f:[
+   {k:'cult',l:'Culture',t:'cult'},{k:'var',l:'Variété',t:'text',ph:'ex. Chevignon'},
+   {k:'dose',l:'Densité',t:'num',u:'unite',uo:['kg/ha','grains/m²','graines/ha','doses/ha']},
+   {k:'ecart',l:'Écartement',t:'num',u:'cm'},{k:'prof',l:'Profondeur',t:'num',u:'cm'},
+   {k:'semoir',l:'Semoir',t:'text'},{k:'ts',l:'Traitement de semence',t:'text'},{k:'lot',l:'N° de lot',t:'text'}]},
+ ferti:{l:'Fertilisation minérale',c:'#4a6b8c',i:'<path d="M7 3h10l-2 6v12H9V9z"/><path d="M9 13h6"/>',f:[
+   {k:'prod',l:'Engrais',t:'ferti'},
+   {k:'dose',l:'Dose',t:'num',u:'unite',uo:['kg/ha','L/ha','t/ha']},
+   {k:'N',l:'N %',t:'num',g:'npk'},{k:'P',l:'P₂O₅ %',t:'num',g:'npk'},{k:'K',l:'K₂O %',t:'num',g:'npk'},{k:'S',l:'SO₃ %',t:'num',g:'npk'},{k:'Mg',l:'MgO %',t:'num',g:'npk'},
+   {k:'dens',l:'Densité (liquide)',t:'num',u:'kg/L',ph:'1,3'},{k:'stade',l:'Stade',t:'text',ph:'ex. tallage, épi 1 cm'}]},
+ chaux:{l:'Chaulage / amendement',c:'#9a9a92',i:'<path d="M4 20h16l-3-9H7z"/><path d="M9 11V6h6v5"/>',f:[
+   {k:'prod',l:'Produit',t:'sel',o:['Carbonate de calcium','Calcaire magnésien','Chaux vive','Chaux éteinte','Écume de sucrerie','Gypse','Autre']},
+   {k:'dose',l:'Dose',t:'num',u:'t/ha'},{k:'vn',l:'Valeur neutralisante',t:'num',u:'VN'}]},
+ orga:{l:'Épandage organique',c:'#6b5236',i:'<path d="M3 16c3-4 6-4 9 0s6 4 9 0"/><path d="M6 11c2-3 4-3 6 0M12 11c2-3 4-3 6 0"/>',f:[
+   {k:'prod',l:'Produit',t:'orga'},
+   {k:'dose',l:'Dose',t:'num',u:'unite',uo:['t/ha','m³/ha']},
+   {k:'N',l:'N kg/t',t:'num',g:'npk'},{k:'P',l:'P₂O₅ kg/t',t:'num',g:'npk'},{k:'K',l:'K₂O kg/t',t:'num',g:'npk'},
+   {k:'enf',l:'Enfouissement',t:'sel',o:['Non enfoui','Moins de 6 h','Moins de 24 h','Plus de 24 h']},{k:'epandeur',l:'Épandeur',t:'text'}]},
+ phyto:{l:'Traitement phyto',c:'#9a4a3f',i:'<path d="M5 9h9l3 3v8H5z"/><path d="M8 9V5h3v4M17 12h3M20 9v6"/>',f:[
+   {k:'cible',l:'Type',t:'chips',o:['Herbicide','Fongicide','Insecticide','Régulateur','Molluscicide','Biocontrôle','Adjuvant']},
+   {k:'prods',l:'Produits',t:'prods'},
+   {k:'bouillie',l:'Volume de bouillie',t:'num',u:'L/ha'},{k:'visee',l:'Cible visée',t:'text',ph:'ex. vulpin, septoriose, pucerons'},
+   {k:'stade',l:'Stade de la culture',t:'text'},
+   {k:'vent',l:'Vent',t:'num',u:'km/h',g:'meteo'},{k:'temp',l:'Température',t:'num',u:'°C',g:'meteo'},{k:'hygro',l:'Hygrométrie',t:'num',u:'%',g:'meteo'},
+   {k:'dre',l:'Délai de rentrée',t:'num',u:'h'},{k:'dar',l:'Délai avant récolte',t:'num',u:'jours'},{k:'znt',l:'ZNT',t:'num',u:'m'}]},
+ irrig:{l:'Irrigation',c:'#2f7f86',i:'<path d="M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11Z"/>',f:[
+   {k:'dose',l:'Dose',t:'num',u:'mm'},{k:'duree',l:'Durée',t:'num',u:'h'}]},
+ fourrage:{l:'Fauche / fourrage',c:'#5a8f4a',i:'<path d="M4 20c4-8 8-12 16-14M8 20c2-4 4-6 8-8"/>',f:[
+   {k:'op',l:'Opération',t:'chips',o:['Fauche','Fanage','Andainage','Pressage','Ensilage','Enrubannage']},
+   {k:'coupe',l:'N° de coupe',t:'num'},{k:'bottes',l:'Bottes',t:'num'},{k:'qte',l:'Rendement',t:'num',u:'t MS/ha'}]},
+ recolte:{l:'Récolte',c:'#a8842e',i:'<path d="M3 15h11l2-5h3v8H3zM6 18a2 2 0 1 0 0 .1M16 18a2 2 0 1 0 0 .1"/><path d="M3 15V9h7l2 6"/>',f:[
+   {k:'cult',l:'Culture récoltée',t:'cult'},
+   {k:'rdt',l:'Rendement',t:'num',u:'unite',uo:['q/ha','t/ha','t MS/ha']},
+   {k:'hum',l:'Humidité',t:'num',u:'%',g:'q'},{k:'ps',l:'Poids spécifique',t:'num',u:'kg/hL',g:'q'},{k:'prot',l:'Protéines',t:'num',u:'%',g:'q'},
+   {k:'qte',l:'Quantité totale',t:'num',u:'t'},
+   {k:'dest',l:'Destination',t:'sel',o:['Coopérative','Négoce','Stockage ferme','Autoconsommation','Vente directe']},
+   {k:'paille',l:'Paille',t:'sel',o:['Pressée','Broyée','Non concerné']}]},
+ obs:{l:'Observation',c:'#6b4f8c',i:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',f:[
+   {k:'stade',l:'Stade',t:'text',ph:'ex. 2 nœuds, floraison'},
+   {k:'pression',l:'Pression',t:'chips',o:['Faible','Moyenne','Forte']},
+   {k:'obs',l:'Ce qui a été vu',t:'area',ph:'Maladies, ravageurs, adventices, état de la culture…'}]},
+ autre:{l:'Autre intervention',c:'#7a7a74',i:'<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>',f:[
+   {k:'lib',l:'Intervention',t:'text',ph:'ex. ramassage de pierres, roulage'}]}
+};
+const FERTI={'Ammonitrate 33,5':[33.5,0,0,0,0],'Ammonitrate 27':[27,0,0,0,0],'Solution azotée 39':[39,0,0,0,0,1.3],'Solution azotée 30':[30,0,0,0,0,1.28],'Urée 46':[46,0,0,0,0],'Sulfate d\'ammoniaque':[21,0,0,60,0],'Sulfonitrate 26':[26,0,0,32,0],'DAP 18-46':[18,46,0,0,0],'Super 45':[0,45,0,0,0],'0-25-25':[0,25,25,0,0],'0-20-30':[0,20,30,0,0],'NPK 15-15-15':[15,15,15,0,0],'Chlorure de potasse 60':[0,0,60,0,0],'Kiésérite':[0,0,0,50,25],'Autre':null};
+const ORGA={'Fumier bovin':[5.5,2.3,9.5],'Fumier de volailles':[20,18,18],'Fientes de volailles':[25,23,20],'Lisier bovin':[3.5,1.5,4.5],'Lisier porcin':[5,3,3.5],'Compost':[7,4,10],'Digestat':[5,2,5],'Boues':[8,8,1],'Vinasse':[30,2,60],'Autre':null};
+const typeOf=k=>T[k]||T.autre;
+const ICO=(k,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${typeOf(k).i}</svg>`;
+
+/* unités fertilisantes apportées (kg/ha) */
+function units(iv){const d=iv.data||{};const dose=num(d.dose)||0;let k=0;
+  if(iv.type==='ferti'){k=d.unite==='t/ha'?1000:d.unite==='L/ha'?(num(d.dens)||1.3):1;const f=x=>dose*k*(num(d[x])||0)/100;return{N:f('N'),P:f('P'),K:f('K'),S:f('S'),Mg:f('Mg')}}
+  if(iv.type==='orga'){const f=x=>dose*(num(d[x])||0);return{N:f('N'),P:f('P'),K:f('K'),S:0,Mg:0}}
+  return null}
+const uTxt=u=>u?['N','P','K'].filter(x=>u[x]>0.05).map(x=>`${fmt(u[x])} ${x==='P'?'P₂O₅':x==='K'?'K₂O':'N'}`).join(' · '):'';
+function summary(iv){const d=iv.data||{},t=iv.type;const u=d.unite?' '+d.unite:'';const out=[];
+  if(t==='sol'){if(d.outil)out.push(d.outil);if(d.prof)out.push(fmt(d.prof)+' cm')}
+  else if(t==='semis'){if(d.cult)out.push(d.cult);if(d.var)out.push(d.var);if(d.dose)out.push(fmt(d.dose,1)+u)}
+  else if(t==='ferti'||t==='orga'){if(d.prod)out.push(d.prod);if(d.dose)out.push(fmt(d.dose,1)+u);const s=uTxt(units(iv));if(s)out.push(s+' u/ha')}
+  else if(t==='chaux'){if(d.prod)out.push(d.prod);if(d.dose)out.push(fmt(d.dose,1)+' t/ha')}
+  else if(t==='phyto'){if(d.cible)out.push(d.cible);(d.prods||[]).filter(p=>p.nom).forEach(p=>out.push(`${p.nom}${p.dose?' '+fmt(p.dose,2)+' '+(p.unite||'L/ha'):''}`));if(d.visee)out.push(d.visee)}
+  else if(t==='irrig'){if(d.dose)out.push(fmt(d.dose)+' mm')}
+  else if(t==='fourrage'){if(d.op)out.push(d.op);if(d.coupe)out.push(fmt(d.coupe)+'e coupe');if(d.bottes)out.push(fmt(d.bottes)+' bottes');if(d.qte)out.push(fmt(d.qte,1)+' t MS/ha')}
+  else if(t==='recolte'){if(d.cult)out.push(d.cult);if(d.rdt)out.push(fmt(d.rdt,1)+u);if(d.hum)out.push(fmt(d.hum,1)+' % H₂O');if(d.prot)out.push(fmt(d.prot,1)+' % prot.')}
+  else if(t==='obs'){if(d.stade)out.push(d.stade);if(d.pression)out.push('pression '+d.pression.toLowerCase());if(d.obs)out.push(d.obs)}
+  else if(t==='autre'){if(d.lib)out.push(d.lib)}
+  return out.join(' · ')}
+const ivTitle=iv=>iv.type==='autre'&&iv.data&&iv.data.lib?iv.data.lib:typeOf(iv.type).l;
+
+/* ================= carte ================= */
+const map=L.map('map',{zoomControl:false}).setView([46.6,2.4],6);
+const wmts=(layer,f)=>`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=normal&TILEMATRIXSET=PM&FORMAT=${f}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
+const bases=[L.tileLayer(wmts('ORTHOIMAGERY.ORTHOPHOTOS','image/jpeg'),{maxZoom:20,maxNativeZoom:19,attribution:'Orthophotos © IGN'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagerie © Esri'})];
+let baseI=0,tileErr=0;bases[0].addTo(map);
+bases[0].on('tileerror',()=>{if(++tileErr===6&&baseI===0){map.removeLayer(bases[0]);bases[1].addTo(map);baseI=1}});
+$('#layerBtn').onclick=()=>{map.removeLayer(bases[baseI]);baseI=1-baseI;bases[baseI].addTo(map);bases[baseI].bringToBack();toast(baseI?'Fond satellite Esri':'Orthophotos IGN')};
+L.tileLayer(wmts('LANDUSE.AGRICULTURE.LATEST','image/png'),{opacity:.45,maxZoom:20,maxNativeZoom:16,attribution:'RPG © IGN – ASP'}).addTo(map);
+map.createPane('names');map.getPane('names').style.zIndex=450;map.getPane('names').style.pointerEvents='none';
+const namesIGN=L.tileLayer(wmts('GEOGRAPHICALNAMES.NAMES','image/png'),{pane:'names',maxZoom:20,maxNativeZoom:18,attribution:'Toponymes © IGN'});
+const namesEsri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'names',maxZoom:20,maxNativeZoom:19,attribution:'Lieux © Esri'});
+let namesLayer=namesIGN,namesErr=0;namesIGN.on('tileerror',()=>{if(++namesErr===6&&map.hasLayer(namesIGN)){map.removeLayer(namesIGN);namesLayer=namesEsri;namesEsri.addTo(map)}});
+let showNames=ls.get('cw-names')!=='0';
+function applyNames(){if(showNames){if(!map.hasLayer(namesLayer))namesLayer.addTo(map)}else{map.removeLayer(namesIGN);map.removeLayer(namesEsri)}$('#namesBtn').classList.toggle('on',showNames)}
+$('#namesBtn').onclick=()=>{showNames=!showNames;ls.set('cw-names',showNames?'1':'0');applyNames();toast(showNames?'Noms des lieux affichés':'Noms des lieux masqués')};
+applyNames();
+const vec=L.layerGroup().addTo(map);
+const feats=new Map();let curId=null,selMode=false;const sel=new Set();
+
+const rec=key=>{const id=PK.get(key);return id?PARCELS[id]:null};
+const campOf=(p,c=CAMP)=>(p&&p.camp&&p.camp[c])||{};
+function cultOf(p,c=CAMP){const cp=campOf(p,c);if(cp.cult)return cp.cult;
+  const s=ivsOf(p,c).filter(i=>i.type==='semis'&&i.data&&i.data.cult).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];return s?s.data.cult:''}
+function styleFor(id){const p=rec(id);
+  if(sel.has(id))return{color:'#fff',weight:3,opacity:1,fillColor:'#fff',fillOpacity:.38};
+  if(!p)return{color:'#fff',weight:.8,opacity:.55,fillColor:'#fff',fillOpacity:.03};
+  const c=cultCol(cultOf(p))||'#ffffff';
+  return{color:id===curId?'#fff':c,weight:id===curId?3.5:2.2,opacity:1,fillColor:c,fillOpacity:id===curId?.45:cultOf(p)?.32:.08,dashArray:cultOf(p)?null:'6 5'}}
+const restyle=()=>feats.forEach((f,id)=>f.layer.setStyle(styleFor(id)));
+function setLabel(id){const f=feats.get(id);if(!f)return;const p=rec(id);f.layer.unbindTooltip();
+  if(p){const pv=ivsOf(p).filter(i=>i.status==='prevue').length;f.layer.bindTooltip(esc(p.nom)+(pv?` · ${pv} prévue${pv>1?'s':''}`:''),{permanent:true,direction:'center',className:'lbl'})}}
+const relabel=()=>feats.forEach((f,id)=>setLabel(id));
+function addFeature(id,geo,props){if(feats.has(id))return;
+  const layer=L.geoJSON({type:'Feature',geometry:geo,properties:{}},{style:()=>styleFor(id)});
+  layer.on('click',e=>{L.DomEvent.stop(e);if(selMode&&isMgr())return toggleSel(id);openSheet(id)});
+  feats.set(id,{layer,geo,props:props||{}});layer.addTo(vec);setLabel(id)}
+function swapIfNeeded(fc){const c=map.getCenter();const f0=fc.features[0];if(!f0)return;let p=f0.geometry.coordinates;while(typeof p[0]!=='number')p=p[0];
+  if(Math.abs(p[0]-c.lat)<1&&Math.abs(p[1]-c.lng)<1&&Math.abs(p[0]-c.lng)>1){const sw=a=>typeof a[0]==='number'?[a[1],a[0]]:a.map(sw);fc.features.forEach(f=>f.geometry.coordinates=sw(f.geometry.coordinates))}}
+let loading=false,lastKey='';
+async function loadRPG(){if(!isMgr())return;
+  if(map.getZoom()<14){hint(selMode?'Zoomez pour sélectionner des parcelles':'Zoomez sur vos champs pour les ajouter');return}
+  const b=map.getBounds().pad(.15),key=b.toBBoxString();if(loading||key===lastKey){hint();return}lastKey=key;loading=true;hint('Chargement des parcelles…');let ok=false;
+  try{const r=await fetch(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=RPG.LATEST:parcelles_graphiques&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326&COUNT=1500&BBOX=${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()},urn:ogc:def:crs:EPSG::4326`);
+    if(r.ok){const j=await r.json();if(j.features){swapIfNeeded(j);j.features.forEach(f=>{const pr=f.properties||{};addFeature(String(pr.id_parcel??f.id),f.geometry,pr)});ok=true}}}catch(e){}
+  loading=false;if(!ok){lastKey='';hint('Parcelles non chargées : vérifiez la connexion');return}hint()}
+function hint(t){const h=$('#hint');h.style.display=t?'block':'none';h.textContent=t||''}
+map.on('moveend',()=>{clearTimeout(loadRPG.t);loadRPG.t=setTimeout(loadRPG,250)});
+map.on('click',()=>{if(!selMode)closeSheet()});
+const surfOf=id=>{const p=rec(id);if(p)return+p.surface||0;const f=feats.get(id);return f?+f.props.surf_parc||0:0};
+$('#fitBtn').onclick=()=>{const g=L.featureGroup();feats.forEach((f,id)=>{if(rec(id))g.addLayer(L.geoJSON(f.geo))});if(g.getLayers().length)map.fitBounds(g.getBounds().pad(.2),{maxZoom:17});else toast('Aucune parcelle pour l\'instant')};
+
+let qT;$('#q').addEventListener('input',e=>{clearTimeout(qT);const v=e.target.value.trim();if(v.length<3){$('#sug').innerHTML='';return}
+  qT=setTimeout(async()=>{let j=null;try{j=await(await fetch(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(v)}&limit=5`)).json()}catch(e){try{j=await(await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(v)}&limit=5`)).json()}catch(e){}}
+    const fs=(j&&j.features)||[];$('#sug').innerHTML=fs.map((f,i)=>`<button data-i="${i}">${esc(f.properties.label)}</button>`).join('');
+    $$('#sug button').forEach(b=>b.onclick=()=>{const g=fs[+b.dataset.i].geometry.coordinates;map.setView([g[1],g[0]],16);$('#sug').innerHTML='';$('#q').blur()})},300)});
+
+let gpsMk=null,gpsAcc=null,gpsPos=null,watchId=null,follow=true;
+function startGPS(center){if(!navigator.geolocation){toast('GPS non disponible sur cet appareil');return}
+  if(watchId!==null){if(gpsPos)map.setView(gpsPos,Math.max(map.getZoom(),16));return}
+  follow=!!center;
+  watchId=navigator.geolocation.watchPosition(p=>{gpsPos=L.latLng(p.coords.latitude,p.coords.longitude);
+    if(!gpsMk){gpsMk=L.marker(gpsPos,{icon:L.divIcon({className:'',html:'<div class="gps"></div>',iconSize:[16,16]}),zIndexOffset:1000}).addTo(map);gpsAcc=L.circle(gpsPos,{radius:p.coords.accuracy,color:'#2f7cf6',weight:1,fillOpacity:.1}).addTo(map)}
+    else{gpsMk.setLatLng(gpsPos);gpsAcc.setLatLng(gpsPos).setRadius(p.coords.accuracy)}
+    if(follow){map.setView(gpsPos,Math.max(map.getZoom(),16));follow=false}},
+   ()=>{watchId=null;toast('Position refusée ou indisponible')},{enableHighAccuracy:true,maximumAge:5000,timeout:15000})}
+$('#locate').onclick=()=>startGPS(true);
+const distTo=id=>{const f=feats.get(id);if(!gpsPos||!f)return'';const d=gpsPos.distanceTo(centerOf(f.geo));return d<1000?`à ${fmt(d)} m`:`à ${fmt(d/1000,1)} km`};
+
+/* ================= modale ================= */
+const fld=(id,label,val='',type='text',extra='')=>`<label class="fld"><span>${label}</span><input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
+function modal(title,html,onOk,okLabel='Enregistrer',onCancel){$('#mbox').innerHTML=`<h3>${esc(title)}</h3>${html}${onOk?`<div class="mfoot"><button class="btn alt" id="mCancel">Annuler</button><button class="btn" id="mOk">${esc(okLabel)}</button></div>`:'<div class="mfoot"><button class="btn alt" id="mCancel">Fermer</button></div>'}`;
+  $('#modal').classList.add('on');$('#mbox').scrollTop=0;$('#mCancel').onclick=()=>{$('#modal').classList.remove('on');onCancel&&onCancel()};
+  if(onOk)$('#mOk').onclick=async()=>{const r=await onOk();if(r!==false)$('#modal').classList.remove('on')};const a=$('#mbox [autofocus]');if(a)setTimeout(()=>a.focus(),60)}
+const confirmBox=(msg,ok,extra='')=>modal(msg,`<p style="color:var(--mute);margin:0 0 12px">${esc(extra)}</p>`,ok,'Confirmer');
+$('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').classList.remove('on')};
+const cultSelect=(id,cur)=>`<select id="${id}"><option value="">—</option>${CULTS.map(([c])=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('')}${cur&&!CCOL[cur]?`<option selected>${esc(cur)}</option>`:''}</select>`;
+const campOpts=sel0=>{const a=[];for(let c=CAMP_NOW+1;c>=CAMP_NOW-4;c--)a.push(c);if(!a.includes(sel0))a.push(sel0);return a.map(c=>`<option value="${c}" ${c===sel0?'selected':''}>Campagne ${campL(c)}</option>`).join('')};
+
+/* ================= formulaire d'intervention ================= */
+function pickType(cb){modal('Quelle intervention ?',`<div class="tgrid">${Object.entries(T).map(([k,t])=>`<button data-k="${k}"><span class="ti" style="background:${t.c}">${ICO(k,20)}</span>${esc(t.l)}</button>`).join('')}</div>`);
+  $$('#mbox [data-k]').forEach(b=>b.onclick=()=>{$('#modal').classList.remove('on');setTimeout(()=>cb(b.dataset.k),50)})}
+function fieldHTML(f,d){const v=d[f.k]??'';
+  if(f.t==='sel')return`<label class="fld"><span>${f.l}</span><select data-f="${f.k}"><option value="">—</option>${f.o.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+  if(f.t==='cult')return`<label class="fld"><span>${f.l}</span>${cultSelect('f_'+f.k,v).replace('<select','<select data-f="'+f.k+'"')}</label>`;
+  if(f.t==='ferti'||f.t==='orga'){const P=f.t==='ferti'?FERTI:ORGA;const known=!v||P[v]!==undefined;
+    return`<label class="fld"><span>${f.l}</span><select data-f="${f.k}" data-preset="${f.t}"><option value="">—</option>${Object.keys(P).map(o=>`<option ${o===v||(o==='Autre'&&!known)?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
+     <label class="fld" id="prodAutre" style="${known&&v!=='Autre'?'display:none':''}"><span>Nom du produit</span><input data-f="prodNom" value="${esc(known?(d.prodNom||''):v)}"></label>`}
+  if(f.t==='chips')return`<div class="sec" style="margin-top:0">${f.l}</div><div class="chips" data-chips="${f.k}">${f.o.map(o=>`<button class="chip ${o===v?'on':''}" data-v="${esc(o)}" style="padding:6px 12px">${esc(o)}</button>`).join('')}</div>`;
+  if(f.t==='area')return`<label class="fld"><span>${f.l}</span><textarea data-f="${f.k}" placeholder="${esc(f.ph||'')}">${esc(v)}</textarea></label>`;
+  if(f.t==='prods'){const ps=(d.prods&&d.prods.length?d.prods:[{}]);return`<div class="sec" style="margin-top:0">${f.l} (mélange possible)</div><div id="prods">${ps.map(prodRow).join('')}</div><div class="acts" style="margin:0 0 12px"><button id="addProd">+ Ajouter un produit</button></div>`}
+  const unit=f.u==='unite'?`<select data-f="unite" class="u">${f.uo.map(o=>`<option ${o===(d.unite||f.uo[0])?'selected':''}>${o}</option>`).join('')}</select>`:f.u?`<span class="meta u">${f.u}</span>`:'';
+  return`<label class="fld"><span>${f.l}</span><div class="inl"><input data-f="${f.k}" type="${f.t==='num'?'text':'text'}" ${f.t==='num'?'inputmode="decimal"':''} value="${esc(f.t==='num'&&v!==''?String(v).replace('.',','):v)}" placeholder="${esc(f.ph||'')}">${unit}</div></label>`}
+const prodRow=p=>`<div class="prow"><input data-p="nom" placeholder="Nom du produit" value="${esc(p.nom||'')}"><input data-p="dose" inputmode="decimal" placeholder="Dose" value="${esc(p.dose!=null?String(p.dose).replace('.',','):'')}"><select data-p="unite">${['L/ha','kg/ha','g/ha','mL/ha'].map(u=>`<option ${u===(p.unite||'L/ha')?'selected':''}>${u}</option>`).join('')}</select><input data-p="amm" placeholder="N° AMM" value="${esc(p.amm||'')}"><button class="px" aria-label="Retirer ce produit">×</button></div>`;
+function groupFields(fs,d){let h='',grp=null,buf=[];const flush=()=>{if(buf.length){h+=`<div class="${buf.length>2?'three':'two'}">${buf.join('')}</div>`;buf=[]}};
+  fs.forEach(f=>{if(f.g){if(grp!==f.g)flush();grp=f.g;buf.push(fieldHTML(f,d));if(buf.length===3){flush()}}else{flush();grp=null;h+=fieldHTML(f,d)}});flush();return h}
+
+/* ouvre le formulaire : iv existante, ou {parcels:[...], type} pour une nouvelle */
+function ivForm(opts){const iv=opts.iv||null;const type=iv?iv.type:opts.type;const t=typeOf(type);
+  const ps=iv?[PARCELS[iv.parcel_id]].filter(Boolean):opts.parcels;if(!ps.length)return;
+  const d=JSON.parse(JSON.stringify(iv?iv.data:(opts.data||{})));
+  if(!iv&&type==='semis'&&!d.cult){const c=cultOf(ps[0]);if(c)d.cult=c}
+  if(!iv&&type==='recolte'&&!d.cult){const c=cultOf(ps[0]);if(c)d.cult=c}
+  const mgr=isMgr();let status=iv?iv.status:(opts.status||'faite');const team=new Set(iv?iv.team:(opts.team||[]));
+  const camp=iv?iv.campagne:CAMP;const surf=ps.reduce((a,p)=>a+(+p.surface||0),0);
+  const title=(iv?'':'Nouvelle intervention · ')+t.l;
+  modal(title,`<div class="ivhead"><span class="ti" style="background:${t.c}">${ICO(type,18)}</span><div><b>${ps.length>1?ps.length+' parcelles':esc(ps[0].nom)}</b><div class="meta">${fmt(surf,2)} ha${ps.length>1?' · '+esc(ps.map(p=>p.nom).join(', ')):''}</div></div></div>
+   <div class="seg" style="grid-template-columns:1fr 1fr" id="ivSt"><button data-st="faite" class="${status==='faite'?'on':''}">Faite</button><button data-st="prevue" class="${status==='prevue'?'on':''}">À faire (planifiée)</button></div>
+   <div class="two">${fld('ivD',status==='prevue'?'Date prévue':'Date',iv?(iv.date||''):(status==='faite'?TODAY:''),'date')}<label class="fld"><span>Campagne</span><select id="ivC">${campOpts(camp)}</select></label></div>
+   ${mgr?`<div id="ivTeamW"><div class="sec" style="margin-top:0">Qui s'en occupe ?</div><div class="chips" id="ivTeam">${MEMBERS.map(m=>`<button class="chip ${team.has(m.user_id)?'on':''}" data-w="${m.user_id}"><span class="av" style="background:${m.color}">${esc(ini(m))}</span>${esc(m.prenom||'?')}</button>`).join('')}</div></div>`:''}
+   <div class="ivf">${groupFields(t.f,d)}</div>
+   <div class="calc meta" id="ivCalc"></div>
+   <div class="two">${fld('ivCost','Coût (€/ha)',d.cout!=null?String(d.cout).replace('.',','):'','text','inputmode="decimal" placeholder="facultatif"')}${fld('ivMat','Matériel / tracteur',d.mat||'')}</div>
+   <label class="fld"><span>Note</span><textarea id="ivN" placeholder="Conditions, remarques…">${esc(iv?iv.note||'':'')}</textarea></label>
+   ${iv&&canDel(iv)?'<div class="acts" style="margin-top:0"><button class="warn" id="ivDel">Supprimer cette intervention</button></div>':''}
+   ${iv?`<p class="note" style="margin-top:8px">Saisie par ${esc(nameOf(iv.created_by))}${iv.done_by?' · faite par '+esc(nameOf(iv.done_by)):''}</p>`:''}`,
+   ()=>saveIv(),iv?'Enregistrer':(ps.length>1?`Enregistrer sur ${ps.length} parcelles`:'Enregistrer'));
+  const box=$('#mbox');
+  const read=()=>{const o={};box.querySelectorAll('[data-f]').forEach(el=>{const k=el.dataset.f;const f=t.f.find(x=>x.k===k);let v=el.value.trim();if(v==='')return;o[k]=(f&&f.t==='num')?num(v):v});
+    box.querySelectorAll('[data-chips]').forEach(c=>{const on=c.querySelector('.chip.on');if(on)o[c.dataset.chips]=on.dataset.v});
+    const pr=[...box.querySelectorAll('.prow')].map(r=>({nom:r.querySelector('[data-p=nom]').value.trim(),dose:num(r.querySelector('[data-p=dose]').value),unite:r.querySelector('[data-p=unite]').value,amm:r.querySelector('[data-p=amm]').value.trim()})).filter(p=>p.nom);
+    if(t.f.some(f=>f.t==='prods'))o.prods=pr;
+    if(o.prod==='Autre'&&o.prodNom){o.prod=o.prodNom}delete o.prodNom;
+    const c=num($('#ivCost').value);if(c!=null)o.cout=c;const m=$('#ivMat').value.trim();if(m)o.mat=m;return o};
+  const calc=()=>{const o=read();const u=units({type,data:o});const el=$('#ivCalc');
+    if(u&&(u.N||u.P||u.K)){el.innerHTML=`Apport : <b>${uTxt(u)}</b> unités/ha${u.S>0.05?' · '+fmt(u.S)+' SO₃':''}${u.Mg>0.05?' · '+fmt(u.Mg)+' MgO':''}${surf?` · soit ${fmt((u.N||0)*surf)} kg N sur ${fmt(surf,1)} ha`:''}`}
+    else if(type==='phyto'&&o.prods&&o.prods.length&&surf){el.innerHTML='Quantités à préparer : '+o.prods.filter(p=>p.dose).map(p=>`<b>${esc(p.nom)} ${fmt(p.dose*surf,2)} ${(p.unite||'L/ha').replace('/ha','')}</b>`).join(' · ')+(o.bouillie?` · bouillie ${fmt(o.bouillie*surf)} L`:'')}
+    else if(type==='semis'&&o.dose&&surf&&o.unite==='kg/ha'){el.innerHTML=`Semence à prévoir : <b>${fmt(o.dose*surf)} kg</b>`}
+    else if(type==='recolte'&&o.rdt&&surf){const tt=o.unite==='q/ha'?o.rdt*surf/10:o.rdt*surf;el.innerHTML=`Production estimée : <b>${fmt(tt,1)} t</b> sur ${fmt(surf,1)} ha`}
+    else el.innerHTML=''};
+  box.querySelectorAll('[data-chips] .chip').forEach(b=>b.onclick=()=>{const was=b.classList.contains('on');b.parentNode.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));if(!was)b.classList.add('on');calc()});
+  const preset=box.querySelector('[data-preset]');if(preset)preset.onchange=()=>{const P=preset.dataset.preset==='ferti'?FERTI:ORGA;const v=P[preset.value];$('#prodAutre').style.display=preset.value==='Autre'?'':'none';
+    if(v){const ks=preset.dataset.preset==='ferti'?['N','P','K','S','Mg','dens']:['N','P','K'];ks.forEach((k,i)=>{const el=box.querySelector(`[data-f="${k}"]`);if(el)el.value=v[i]?String(v[i]).replace('.',','):''});
+      const u=box.querySelector('[data-f="unite"]');if(u&&preset.dataset.preset==='ferti')u.value=/Solution/.test(preset.value)?'L/ha':'kg/ha';
+      if(u&&preset.dataset.preset==='orga')u.value=/Lisier|Digestat|Vinasse/.test(preset.value)?'m³/ha':'t/ha'}calc()};
+  const bindProds=()=>{box.querySelectorAll('.prow .px').forEach(b=>b.onclick=()=>{if(box.querySelectorAll('.prow').length>1)b.parentNode.remove();else b.parentNode.querySelectorAll('input').forEach(i=>i.value='');calc()})};
+  const ap=$('#addProd');if(ap)ap.onclick=()=>{$('#prods').insertAdjacentHTML('beforeend',prodRow({}));bindProds();box.querySelector('.prow:last-child [data-p=nom]').focus()};bindProds();
+  box.addEventListener('input',calc);box.addEventListener('change',calc);calc();
+  $$('#ivSt button').forEach(b=>b.onclick=()=>{status=b.dataset.st;$$('#ivSt button').forEach(x=>x.classList.toggle('on',x===b));$('#ivD').previousElementSibling.textContent=status==='prevue'?'Date prévue':'Date';if(status==='faite'&&!$('#ivD').value)$('#ivD').value=TODAY});
+  $$('#ivTeam .chip').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+  const del=$('#ivDel');if(del)del.onclick=()=>confirmBox('Supprimer cette intervention ?',()=>{delete IVS[iv.id];afterIv();db(sb.from('crop_interventions').delete().eq('id',iv.id))},'Elle disparaîtra pour toute l\'équipe.');
+  async function saveIv(){const data=read();const date=$('#ivD').value||null;const campagne=+$('#ivC').value;const note=$('#ivN').value.trim();
+    const tm=mgr?$$('#ivTeam .chip.on').map(b=>b.dataset.w):(iv?iv.team:[ME.id]);
+    if(status==='faite'&&!date){toast('Indiquez la date');return false}
+    const base={type,date,status,campagne,data,note,team:tm};
+    if(status==='faite'){base.done_by=(iv&&iv.status==='faite'&&iv.done_by)||ME.id;base.done_at=date}else{base.done_by=null;base.done_at=null}
+    if(iv){const wasPrev=iv.status==='prevue';Object.assign(iv,base);afterIv();
+      const {error}=await sb.from('crop_interventions').update(base).eq('id',iv.id);if(error){toast('Erreur : '+error.message);return}
+      const p=PARCELS[iv.parcel_id];
+      if(wasPrev&&status==='faite'&&!mgr)logEvent(p,'done',`a fait : ${ivTitle(iv)} sur ${p.nom}${summary(iv)?' ('+summary(iv)+')':''}`);
+      else if(status==='prevue'&&mgr&&tm.length)logEvent(p,'plan',`a modifié : ${ivTitle(iv)} sur ${p.nom}${date?' le '+dShort(date):''}`,tm);
+      toast('Intervention enregistrée');return}
+    const rows=ps.map(p=>Object.assign({company_id:CO.id,parcel_id:p.id,created_by:ME.id},base));
+    const {data:out,error}=await sb.from('crop_interventions').insert(rows).select();if(error){toast('Erreur : '+error.message);return false}
+    (out||[]).forEach(r=>IVS[r.id]=r);afterIv();
+    if(type==='semis'&&data.cult&&mgr)ps.forEach(p=>{if(!campOf(p,campagne).cult)setCamp(p,campagne,{cult:data.cult,var:data.var||undefined})});
+    const where=ps.length>1?`${ps.length} parcelles (${fmt(surf,1)} ha)`:ps[0].nom;const s=summary({type,data});
+    if(status==='prevue'&&tm.length)logEvent(ps[0],'plan',`t'a confié : ${t.l} sur ${where}${date?' le '+dShort(date):''}${s?' · '+s:''}`,tm.filter(x=>x!==ME.id).length?tm:null);
+    else if(status==='faite')logEvent(ps[0],'done',`a fait : ${t.l} sur ${where}${s?' ('+s+')':''}`);
+    toast(ps.length>1?`Enregistrée sur ${ps.length} parcelles`:'Intervention enregistrée');if(selMode)setSel(false)}}
+const canDel=iv=>isMgr()||iv.created_by===ME.id;
+function afterIv(){relabel();restyle();if(curId)renderSheet();refresh()}
+function newIv(ps,o={}){pickType(k=>ivForm(Object.assign({parcels:ps,type:k},o)))}
+
+/* ================= fiche parcelle ================= */
+function openSheet(key){curId=key;restyle();const f=feats.get(key);
+  if(f){const pt=map.latLngToContainerPoint(centerOf(f.geo));if(window.innerWidth<900&&pt.y>map.getSize().y*.38)map.panTo(map.containerPointToLatLng([pt.x,pt.y+map.getSize().y*.26]))}
+  $('#sheet').classList.add('open');$('#app').classList.add('sheet-on');renderSheet()}
+function closeSheet(keep){$('#sheet').classList.remove('open','full');$('#app').classList.remove('sheet-on');if(!keep){curId=null;restyle()}}
+$('#close').onclick=()=>closeSheet();$('#grab').onclick=()=>$('#sheet').classList.toggle('full');
+$('#rename').onclick=()=>{const p=rec(curId);if(!p)return;modal('Renommer',fld('rn','Nom de la parcelle',p.nom),()=>{const v=$('#rn').value.trim();if(!v)return;updP(p,{nom:v})})};
+function updP(p,fields){Object.assign(p,fields);setLabel(KEY(p));restyle();if(curId)renderSheet();refresh();db(sb.from('crop_parcels').update(fields).eq('id',p.id))}
+function setCamp(p,c,vals){const camp=Object.assign({},p.camp||{});const cur=Object.assign({},camp[c]||{},vals);Object.keys(cur).forEach(k=>{if(cur[k]===undefined||cur[k]==='')delete cur[k]});camp[c]=cur;updP(p,{camp})}
+async function newParcel(key){if(rec(key))return rec(key);const f=feats.get(key),pr=f?f.props:{};const n=Object.keys(PARCELS).length+1;const rc=rpgCult(pr);
+  const camp={};if(rc)camp.rpg=rc;
+  const row={company_id:CO.id,rpg_id:key,nom:'Parcelle '+n,surface:+(+pr.surf_parc||0).toFixed(2),geo:roundGeo(f&&f.geo),camp};
+  const {data,error}=await sb.from('crop_parcels').insert(row).select().single();if(error){toast('Erreur : '+error.message);return null}
+  PARCELS[data.id]=data;PK.set(KEY(data),data.id);setLabel(key);restyle();return data}
+const ivsOf=(p,c=CAMP)=>p?Object.values(IVS).filter(i=>i.parcel_id===p.id&&(c==null||i.campagne===c)):[];
+const sortIv=(a,b)=>(a.status===b.status?0:a.status==='prevue'?-1:1)||(a.status==='prevue'?(a.date||'9999').localeCompare(b.date||'9999'):(b.date||'').localeCompare(a.date||''));
+function bilan(p,c=CAMP){const iv=ivsOf(p,c).filter(i=>i.status==='faite');const u={N:0,P:0,K:0,S:0,Mg:0};let cost=0,phyto=0,chaux=0,rdt=null,rdtU='',irr=0;const cibles={};
+  iv.forEach(i=>{const x=units(i);if(x)Object.keys(u).forEach(k=>u[k]+=x[k]||0);const d=i.data||{};if(d.cout)cost+=+d.cout;
+    if(i.type==='phyto'){phyto++;if(d.cible)cibles[d.cible]=(cibles[d.cible]||0)+1}if(i.type==='chaux')chaux+=num(d.dose)||0;if(i.type==='irrig')irr+=num(d.dose)||0;
+    if(i.type==='recolte'&&d.rdt){rdt=num(d.rdt);rdtU=d.unite||'q/ha'}});
+  return{n:iv.length,u,cost,phyto,cibles,chaux,rdt,rdtU,irr}}
+function renderSheet(){if(!curId)return;const key=curId,p=rec(key),f=feats.get(key),pr=f?f.props:{};const mgr=isMgr();
+  $('#rename').style.display=p&&mgr?'grid':'none';
+  if(!p){if(!mgr)return closeSheet();$('#pName').textContent='Parcelle du registre';$('#pMeta').textContent=`${fmt(+pr.surf_parc||0,2)} ha${rpgCult(pr)?' · '+rpgCult(pr):''}`;
+    $('#shBody').innerHTML=`<div class="empty"><b>Pas encore dans vos parcelles</b><br>Ajoutez-la pour suivre ses cultures et ses interventions.<br><button id="adC">Ajouter à mes parcelles</button><button id="adI">Ajouter et saisir une intervention</button></div>`;
+    $('#adC').onclick=async()=>{await newParcel(key);renderSheet();refresh()};
+    $('#adI').onclick=async()=>{const q=await newParcel(key);if(q){renderSheet();newIv([q])}};return}
+  const cp=campOf(p),cu=cultOf(p),prev=cultOf(p,CAMP-1),b=bilan(p);const list=ivsOf(p).sort(sortIv);
+  $('#pName').textContent=p.nom;$('#pMeta').textContent=`${fmt(p.surface,2)} ha · ${cu||'culture à définir'}${gpsPos?' · '+distTo(key):''}`;
+  $('#shBody').innerHTML=`
+   <div class="campbar"><button id="cPrev" aria-label="Campagne précédente">‹</button><b>Campagne ${campL(CAMP)}</b><button id="cNext" aria-label="Campagne suivante">›</button></div>
+   <div class="box">
+    ${mgr?`<div class="two"><label class="fld" style="margin-bottom:8px"><span>Culture</span>${cultSelect('pCult',cp.cult||cu)}</label>${fld('pVar','Variété',cp.var||'','text','placeholder="—"')}</div>`:`<div class="two"><div><div class="meta">Culture</div><b>${esc(cu||'—')}</b></div><div><div class="meta">Variété</div><b>${esc(cp.var||'—')}</b></div></div>`}
+    <div class="meta">Précédent : ${esc(prev||'—')}${p.camp&&p.camp.rpg?' · Registre PAC : '+esc(p.camp.rpg):''}</div>
+   </div>
+   <div class="kpi k4"><div><b>${fmt(b.u.N)}</b><span>u N/ha</span></div><div><b>${fmt(b.u.P)}/${fmt(b.u.K)}</b><span>P/K u/ha</span></div><div><b>${b.phyto}</b><span>phyto</span></div><div><b>${b.rdt!=null?fmt(b.rdt,1):'—'}</b><span>${b.rdt!=null?esc(b.rdtU):'rendement'}</span></div></div>
+   <div class="big" style="margin-bottom:10px"><button class="pri" id="pAdd">+ Saisir une intervention</button></div>
+   <div class="sec" style="margin-top:4px">Interventions (${list.length})${b.cost?` · ${fmt(b.cost)} €/ha`:''}</div>
+   <div class="ivlist">${list.map(ivRow).join('')||'<div class="meta" style="padding:10px 0">Aucune intervention sur cette campagne.</div>'}</div>
+   ${mgr?`<label class="fld" style="margin-top:14px"><span>Notes sur la parcelle</span><textarea id="pNote" placeholder="Accès, particularités, analyses de sol…">${esc(p.note||'')}</textarea></label>`:p.note?`<div class="sec">Notes</div><div class="box">${esc(p.note)}</div>`:''}
+   <div class="acts"><a class="btn alt" style="height:auto;padding:8px 12px;font-size:14px;border-radius:10px;text-decoration:none" href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a>${mgr?'<button id="pHist">Historique toutes campagnes</button><button class="warn" id="pDel">Retirer la parcelle</button>':''}</div>`;
+  $('#cPrev').onclick=()=>setCAMP(CAMP-1);$('#cNext').onclick=()=>setCAMP(CAMP+1);
+  $('#pAdd').onclick=()=>newIv([p]);
+  $$('#shBody [data-iv]').forEach(x=>x.onclick=()=>openIv(x.dataset.iv));
+  if(mgr){$('#pCult').onchange=e=>setCamp(p,CAMP,{cult:e.target.value||undefined});$('#pVar').onchange=e=>setCamp(p,CAMP,{var:e.target.value.trim()||undefined});
+    $('#pNote').onchange=e=>updP(p,{note:e.target.value});
+    $('#pHist').onclick=()=>histModal(p);
+    $('#pDel').onclick=()=>confirmBox(`Retirer « ${p.nom} » ?`,()=>{delete PARCELS[p.id];PK.delete(key);Object.values(IVS).forEach(i=>{if(i.parcel_id===p.id)delete IVS[i.id]});setLabel(key);closeSheet();restyle();refresh();db(sb.from('crop_parcels').delete().eq('id',p.id))},'Toutes ses interventions, toutes campagnes, seront supprimées pour tout le monde.')}}
+function ivRow(iv,showParcel){const t=typeOf(iv.type);const p=PARCELS[iv.parcel_id];const ws=(iv.team||[]).map(id=>MEMBERS.find(m=>m.user_id===id)).filter(Boolean);const late=iv.status==='prevue'&&iv.date&&iv.date<TODAY;
+  return`<button class="ivrow ${iv.status}" data-iv="${iv.id}"><span class="ti" style="background:${t.c}">${ICO(iv.type,17)}</span><div><div class="t">${esc(ivTitle(iv))}${showParcel&&p?` · <span style="font-weight:500">${esc(p.nom)}</span>`:''}</div><div class="d">${summary(iv)?esc(summary(iv)):'&nbsp;'}</div></div>
+   <div class="r"><div class="${late?'late':''}">${iv.status==='prevue'?(iv.date?(late?'en retard · ':'')+dMini(iv.date):'à planifier'):(iv.date?dMini(iv.date):'')}</div><span class="avs">${ws.slice(0,3).map(w=>`<span class="av" style="background:${w.color}" title="${esc(w.prenom)}">${esc(ini(w))}</span>`).join('')}</span></div></button>`}
+function openIv(id){const iv=IVS[id];if(!iv)return;const mine=isMgr()||(iv.team||[]).includes(ME.id)||iv.created_by===ME.id;
+  if(mine)return ivForm({iv});
+  modal(ivTitle(iv),`<div class="box">${esc(summary(iv)||'—')}<div class="meta" style="margin-top:6px">${iv.status==='prevue'?'Prévue':'Faite'}${iv.date?' le '+dLong(iv.date):''}${iv.done_by?' par '+esc(nameOf(iv.done_by)):''}</div>${iv.note?`<div style="margin-top:8px">${esc(iv.note)}</div>`:''}</div>`)}
+function histModal(p){const cs=[...new Set(Object.values(IVS).filter(i=>i.parcel_id===p.id).map(i=>i.campagne).concat(Object.keys(p.camp||{}).filter(k=>/^\d{4}$/.test(k)).map(Number)))].sort((a,b)=>b-a);
+  modal(`Historique · ${p.nom}`,cs.map(c=>{const b=bilan(p,c);return`<div class="box"><div style="display:flex;justify-content:space-between"><b>${campL(c)} · ${esc(cultOf(p,c)||'—')}</b><span class="meta">${b.rdt!=null?fmt(b.rdt,1)+' '+esc(b.rdtU):''}</span></div><div class="meta">${b.n} intervention${b.n>1?'s':''} · ${fmt(b.u.N)} u N · ${b.phyto} phyto${b.cost?' · '+fmt(b.cost)+' €/ha':''}${campOf(p,c).var?' · '+esc(campOf(p,c).var):''}</div></div>`}).join('')||'<div class="meta">Aucun historique.</div>')}
+function setCAMP(c){CAMP=c;ls.set('cw-camp',c);relabel();restyle();if(curId)renderSheet();refresh()}
+
+/* ================= sélection multiple ================= */
+function toggleSel(key){sel.has(key)?sel.delete(key):sel.add(key);restyle();selbar();hint()}
+function setSel(on){selMode=on;$('#selBtn').classList.toggle('on',on);if(!on){sel.clear();restyle()}else{closeSheet();if(map.getZoom()<14)toast('Zoomez sur vos champs puis touchez les parcelles')}selbar();hint()}
+$('#selBtn').onclick=()=>{if(isMgr())setSel(!selMode)};
+function selbar(){const b=$('#selbar');if(!selMode){b.classList.remove('on');return}b.classList.add('on');
+  b.innerHTML=`<div class="lab">${sel.size?`${sel.size} parcelle${sel.size>1?'s':''} · ${fmt([...sel].reduce((a,k)=>a+surfOf(k),0),1)} ha`:'Touchez les parcelles à regrouper'}</div>
+   <button class="w" id="sIv">Intervention</button><button id="sCult">Culture</button><button id="sAdd">Ajouter</button><button id="sX">Terminer</button>`;
+  const need=async()=>{if(!sel.size){toast('Sélectionnez au moins une parcelle');return null}const out=[];for(const k of sel){const p=rec(k)||await newParcel(k);if(p)out.push(p)}return out};
+  $('#sIv').onclick=async()=>{const ps=await need();if(ps)newIv(ps)};
+  $('#sCult').onclick=async()=>{const ps=await need();if(!ps)return;modal(`Culture ${campL(CAMP)} · ${ps.length} parcelle${ps.length>1?'s':''}`,`<label class="fld"><span>Culture</span>${cultSelect('mc','')}</label>${fld('mv','Variété (facultatif)','')}`,()=>{const c=$('#mc').value,v=$('#mv').value.trim();ps.forEach(p=>setCamp(p,CAMP,{cult:c||undefined,var:v||undefined}));setSel(false);toast('Culture enregistrée')})};
+  $('#sAdd').onclick=async()=>{const ps=await need();if(!ps)return;toast(ps.length+' parcelle(s) ajoutée(s)');setSel(false);refresh()};
+  $('#sX').onclick=()=>setSel(false)}
+
+/* ================= planning ================= */
+let wkOff=0;
+function refresh(){if($('#v-plan').classList.contains('on'))(isMgr()?renderPlan:renderMine)();if($('#v-bilan').classList.contains('on'))renderBilan();if($('#v-team').classList.contains('on'))(isMgr()?renderTeam:renderProfil)();legend()}
+const head=t=>`<div class="brand">${esc(CO.name)}</div><h1>${t}</h1>`;
+const campPick=()=>`<div class="campbar"><button data-cp="-1" aria-label="Campagne précédente">‹</button><b>Campagne ${campL(CAMP)}</b><button data-cp="1" aria-label="Campagne suivante">›</button></div>`;
+const bindCamp=()=>$$('[data-cp]').forEach(b=>b.onclick=()=>setCAMP(CAMP+ +b.dataset.cp));
+function renderPlan(){const all=Object.values(IVS).filter(i=>PARCELS[i.parcel_id]);const prev=all.filter(i=>i.status==='prevue');
+  const d=new Date();const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7)+wkOff*7);
+  const days=[...Array(7)].map((_,i)=>{const x=new Date(mon);x.setDate(mon.getDate()+i);return iso(x)});
+  const inW=all.filter(i=>days.includes(i.date));const late=prev.filter(i=>i.date&&i.date<TODAY);const nodate=prev.filter(i=>!i.date);
+  const recent=all.filter(i=>i.status==='faite').sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updated_at||'').localeCompare(a.updated_at||'')).slice(0,15);
+  const haW=inW.reduce((a,i)=>a+(+PARCELS[i.parcel_id].surface||0),0);
+  $('#planPage').innerHTML=`${head('Planning')}
+   <div class="kpi"><div><b>${prev.length}</b><span>à faire</span></div><div><b>${inW.filter(i=>i.status==='faite').length}/${inW.length}</b><span>faites cette semaine</span></div><div><b>${fmt(haW,1)} ha</b><span>cette semaine</span></div></div>
+   <div class="acts" style="margin:0 0 4px"><button class="pri" id="goSel">+ Intervention sur plusieurs parcelles</button></div>
+   <div class="week"><button id="wP" aria-label="Semaine précédente">‹</button><b>Semaine du ${new Date(days[0]+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}</b><button id="wN" aria-label="Semaine suivante">›</button></div>
+   ${days.map(dd=>{const js=inW.filter(i=>i.date===dd).sort(sortIv);return`<div class="day ${dd===TODAY?'today':''}"><h4>${dLong(dd)}<span>${js.length?fmt(js.reduce((a,i)=>a+(+PARCELS[i.parcel_id].surface||0),0),1)+' ha':''}</span></h4>${js.map(i=>ivRow(i,true)).join('')||'<div class="meta">—</div>'}</div>`}).join('')}
+   ${late.length?`<div class="sec">En retard (${late.length})</div><div class="day">${late.sort(sortIv).map(i=>ivRow(i,true)).join('')}</div>`:''}
+   <div class="sec">À planifier, sans date (${nodate.length})</div><div class="day">${nodate.map(i=>ivRow(i,true)).join('')||'<div class="meta">Rien en attente.</div>'}</div>
+   <div class="sec">Dernières faites</div><div class="day">${recent.map(i=>ivRow(i,true)).join('')||'<div class="meta">Aucune pour l\'instant.</div>'}</div>
+   ${activityHTML()}`;
+  $('#wP').onclick=()=>{wkOff--;renderPlan()};$('#wN').onclick=()=>{wkOff++;renderPlan()};
+  $('#goSel').onclick=()=>{show('map');setSel(true);$('#fitBtn').click()};
+  $$('#planPage [data-iv]').forEach(b=>b.onclick=()=>openIv(b.dataset.iv))}
+function renderMine(){const all=Object.values(IVS).filter(i=>PARCELS[i.parcel_id]);
+  const mine=all.filter(i=>i.status==='prevue'&&(i.team||[]).includes(ME.id)).sort(sortIv);const today=mine.filter(i=>i.date&&i.date<=TODAY),next=mine.filter(i=>!(i.date&&i.date<=TODAY));
+  const done=all.filter(i=>i.status==='faite'&&i.done_by===ME.id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,20);
+  $('#planPage').innerHTML=`${head('Mes interventions')}
+   <div class="kpi"><div><b>${today.length}</b><span>aujourd'hui / retard</span></div><div><b>${next.length}</b><span>à venir</span></div><div><b>${done.length}</b><span>faites</span></div></div>
+   <div class="big" style="margin-bottom:6px"><button class="pri" id="mAdd">+ Saisir une intervention</button></div>
+   <p class="note" style="margin:0 0 6px">Ou touchez une parcelle sur la carte.</p>
+   <div class="sec">Aujourd'hui</div><div class="day">${today.map(i=>ivRow(i,true)).join('')||'<div class="meta">Rien de prévu aujourd\'hui.</div>'}</div>
+   <div class="sec">À venir</div><div class="day">${next.map(i=>ivRow(i,true)).join('')||'<div class="meta">—</div>'}</div>
+   <div class="sec">Faites par moi</div><div class="day">${done.map(i=>ivRow(i,true)).join('')||'<div class="meta">—</div>'}</div>
+   ${activityHTML()}`;
+  $('#mAdd').onclick=()=>{const ps=Object.values(PARCELS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr',{numeric:true}));if(!ps.length)return toast('Aucune parcelle pour l\'instant');
+    modal('Sur quelle parcelle ?',ps.map(p=>`<button class="row" data-pp="${p.id}"><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,2)} ha · ${esc(cultOf(p)||'—')}${gpsPos&&feats.get(KEY(p))?' · '+distTo(KEY(p)):''}</div></div></button>`).join(''));
+    $$('#mbox [data-pp]').forEach(b=>b.onclick=()=>{$('#modal').classList.remove('on');setTimeout(()=>newIv([PARCELS[b.dataset.pp]]),60)})};
+  $$('#planPage [data-iv]').forEach(b=>b.onclick=()=>openIv(b.dataset.iv))}
+function activityHTML(){const ev=EVENTS.slice(0,15);if(!ev.length)return'';
+  return`<div class="sec">Activité récente</div><div class="day">${ev.map(e=>`<div class="job" style="cursor:default"><span class="av" style="background:${(MEMBERS.find(m=>m.user_id===e.actor)||{}).color||'#5a5a52'}">${esc(ini(MEMBERS.find(m=>m.user_id===e.actor)||{prenom:'?'}))}</span><div><div class="t" style="font-weight:500;font-size:14px">${esc(nameOf(e.actor))} ${esc(e.text)}</div><div class="d">${new Date(e.created_at).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div></div>`).join('')}</div>`}
+
+/* ================= bilan de campagne ================= */
+function renderBilan(){const ps=Object.values(PARCELS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr',{numeric:true}));const tot=ps.reduce((a,p)=>a+(+p.surface||0),0);
+  const as={};ps.forEach(p=>{const c=cultOf(p)||'Non renseignée';as[c]=(as[c]||0)+(+p.surface||0)});const asL=Object.entries(as).sort((a,b)=>b[1]-a[1]);
+  const rows=ps.map(p=>({p,b:bilan(p),c:cultOf(p)}));const nIv=Object.values(IVS).filter(i=>i.campagne===CAMP&&i.status==='faite'&&PARCELS[i.parcel_id]).length;
+  const wN=tot?rows.reduce((a,r)=>a+r.b.u.N*(+r.p.surface||0),0)/tot:0;
+  $('#bilanPage').innerHTML=`${head('Bilan')}${campPick()}
+   <div class="kpi"><div><b>${fmt(tot,1)} ha</b><span>${ps.length} parcelle${ps.length>1?'s':''}</span></div><div><b>${nIv}</b><span>interventions faites</span></div><div><b>${fmt(wN)}</b><span>u N/ha en moyenne</span></div></div>
+   <div class="sec">Assolement</div><div class="box">${asL.map(([c,s])=>`<div class="asrow"><i style="background:${cultCol(c)||'#ddd'}"></i><span>${esc(c)}</span><b>${fmt(s,1)} ha</b><span class="meta">${tot?fmt(s/tot*100):0} %</span></div><div class="asbar"><span style="width:${tot?s/tot*100:0}%;background:${cultCol(c)||'#ccc'}"></span></div>`).join('')||'<div class="meta">Aucune parcelle.</div>'}</div>
+   <div class="sec">Par parcelle</div>
+   <div class="tbl"><table><thead><tr><th>Parcelle</th><th>Culture</th><th>ha</th><th>N</th><th>P</th><th>K</th><th>Phyto</th><th>Rdt</th><th>€/ha</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr data-go="${esc(KEY(r.p))}"><td>${esc(r.p.nom)}</td><td>${esc(r.c||'—')}</td><td>${fmt(r.p.surface,2)}</td><td>${fmt(r.b.u.N)}</td><td>${fmt(r.b.u.P)}</td><td>${fmt(r.b.u.K)}</td><td>${r.b.phyto}</td><td>${r.b.rdt!=null?fmt(r.b.rdt,1)+' '+esc(r.b.rdtU):'—'}</td><td>${r.b.cost?fmt(r.b.cost):'—'}</td></tr>`).join('')}
+   </tbody></table></div>
+   <div class="sec">Exports</div>
+   <div class="acts" style="margin-top:0"><button id="xReg">Registre des interventions (CSV)</button><button id="xPhy">Registre phyto (CSV)</button><button id="xBil">Bilan par parcelle (CSV)</button></div>
+   <p class="note">Les fichiers CSV s'ouvrent dans Excel, Numbers ou Google Sheets.</p>`;
+  bindCamp();$$('#bilanPage [data-go]').forEach(b=>b.onclick=()=>goParcel(b.dataset.go));
+  $('#xReg').onclick=()=>exportIv(false);$('#xPhy').onclick=()=>exportIv(true);
+  $('#xBil').onclick=()=>csv(`bilan-${campL(CAMP)}.csv`,[['Parcelle','Culture','Variété','Surface ha','N u/ha','P2O5 u/ha','K2O u/ha','Chaux t/ha','Nb phyto','Irrigation mm','Rendement','Unité','Coût €/ha']].concat(rows.map(r=>[r.p.nom,r.c,campOf(r.p).var||'',r.p.surface,r.b.u.N.toFixed(1),r.b.u.P.toFixed(1),r.b.u.K.toFixed(1),r.b.chaux,r.b.phyto,r.b.irr,r.b.rdt??'',r.b.rdt!=null?r.b.rdtU:'',r.b.cost||''])))}
+function exportIv(phyto){const list=Object.values(IVS).filter(i=>i.campagne===CAMP&&PARCELS[i.parcel_id]&&(!phyto||i.type==='phyto')).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  if(phyto){const out=[['Date','Parcelle','Surface ha','Culture','Type','Produit','N° AMM','Dose','Unité','Quantité totale','Cible','Stade','Bouillie L/ha','Vent km/h','T °C','Hygro %','DRE h','DAR j','Opérateur','Statut']];
+    list.forEach(i=>{const p=PARCELS[i.parcel_id],d=i.data||{};(d.prods&&d.prods.length?d.prods:[{}]).forEach(pr=>out.push([i.date||'',p.nom,p.surface,cultOf(p,i.campagne),d.cible||'',pr.nom||'',pr.amm||'',pr.dose??'',pr.unite||'',pr.dose?+(pr.dose*p.surface).toFixed(2):'',d.visee||'',d.stade||'',d.bouillie??'',d.vent??'',d.temp??'',d.hygro??'',d.dre??'',d.dar??'',nameOf(i.done_by||i.created_by),i.status==='faite'?'Faite':'Prévue']))});
+    return csv(`registre-phyto-${campL(CAMP)}.csv`,out)}
+  const out=[['Date','Statut','Parcelle','Surface ha','Culture','Intervention','Détail','N u/ha','P2O5 u/ha','K2O u/ha','Coût €/ha','Matériel','Fait par','Note']];
+  list.forEach(i=>{const p=PARCELS[i.parcel_id],u=units(i)||{};out.push([i.date||'',i.status==='faite'?'Faite':'Prévue',p.nom,p.surface,cultOf(p,i.campagne),ivTitle(i),summary(i),u.N?u.N.toFixed(1):'',u.P?u.P.toFixed(1):'',u.K?u.K.toFixed(1):'',(i.data||{}).cout??'',(i.data||{}).mat||'',i.done_by?nameOf(i.done_by):'',i.note||''])});
+  csv(`registre-interventions-${campL(CAMP)}.csv`,out)}
+function csv(name,rows){const s='﻿'+rows.map(r=>r.map(v=>{v=v==null?'':String(v);if(typeof v==='string'&&/^-?\d+\.\d+$/.test(v))v=v.replace('.',',');return/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Fichier téléchargé')}
+function goParcel(key){show('map');const f=feats.get(key);if(f)map.fitBounds(L.geoJSON(f.geo).getBounds(),{maxZoom:16});setTimeout(()=>openSheet(key),300)}
+
+/* ================= équipe ================= */
+const ROLE_L={owner:'Patron',associe:'Associé',salarie:'Salarié'};
+async function renderTeam(){const {data:inv}=await sb.from('crop_invites').select('*').eq('company_id',CO.id).is('used_by',null).order('created_at',{ascending:false});
+  const all=Object.values(IVS).filter(i=>i.campagne===CAMP);
+  $('#teamPage').innerHTML=`${head('Équipe')}
+   <div class="kpi"><div><b>${MEMBERS.length}</b><span>membres</span></div><div><b>${Object.keys(PARCELS).length}</b><span>parcelles</span></div><div><b>${all.filter(i=>i.status==='faite').length}</b><span>interventions ${campL(CAMP)}</span></div></div>
+   <div class="acts" style="margin:0 0 14px"><button class="pri" id="invS">+ Inviter un salarié</button><button id="invA">+ Inviter un associé</button></div>
+   ${MEMBERS.map(m=>{const todo=Object.values(IVS).filter(i=>i.status==='prevue'&&(i.team||[]).includes(m.user_id)).length;const fait=all.filter(i=>i.status==='faite'&&i.done_by===m.user_id).length;const canEdit=m.role!=='owner'&&m.user_id!==ME.id;
+     return`<div class="wk"><button><span class="av big" style="background:${m.color}">${esc(ini(m))}</span><div><div style="font-weight:600;font-size:16px">${esc(m.prenom)} ${esc(m.nom)}${m.user_id===ME.id?' (vous)':''}</div><div class="meta">${ROLE_L[m.role]} · ${todo} à faire · ${fait} faite${fait>1?'s':''}${m.tel?' · '+esc(m.tel):''}</div></div></button>
+     ${canEdit?`<div class="body" style="display:block;padding-top:10px"><div class="acts" style="margin:0"><button data-role="${m.user_id}">${m.role==='associe'?'Passer salarié':'Passer associé'}</button><button class="warn" data-rm="${m.user_id}">Retirer de l'équipe</button></div></div>`:''}</div>`}).join('')}
+   ${inv&&inv.length?`<div class="sec">Invitations en attente</div>${inv.map(i=>`<div class="box inl" style="justify-content:space-between"><div><b class="code">${esc(i.code)}</b><div class="meta">${ROLE_L[i.role]}${i.label?' · '+esc(i.label):''} · expire le ${new Date(i.expires_at).toLocaleDateString('fr-FR')}</div></div><div class="acts" style="margin:0"><button data-sh="${esc(i.code)}" data-r="${i.role}">Envoyer</button><button class="warn" data-del="${esc(i.code)}">Annuler</button></div></div>`).join('')}`:''}
+   <div class="sec">Exploitation</div>
+   <div class="box"><label class="fld" style="margin:0"><span>Nom affiché à l'équipe</span><input id="fFerme" value="${esc(CO.name)}"></label></div>
+   ${accountHTML()}`;
+  $('#invS').onclick=()=>invite('salarie');$('#invA').onclick=()=>invite('associe');
+  $$('#teamPage [data-role]').forEach(b=>b.onclick=()=>{const m=MEMBERS.find(x=>x.user_id===b.dataset.role);const r=m.role==='associe'?'salarie':'associe';m.role=r;renderTeam();db(sb.from('crop_members').update({role:r}).eq('company_id',CO.id).eq('user_id',m.user_id))});
+  $$('#teamPage [data-rm]').forEach(b=>b.onclick=()=>{const m=MEMBERS.find(x=>x.user_id===b.dataset.rm);confirmBox(`Retirer ${m.prenom} de l'équipe ?`,()=>{MEMBERS=MEMBERS.filter(x=>x!==m);renderTeam();db(sb.from('crop_members').delete().eq('company_id',CO.id).eq('user_id',m.user_id))},'Il n\'aura plus accès aux parcelles de l\'exploitation.')});
+  $$('#teamPage [data-sh]').forEach(b=>b.onclick=()=>showInvite(b.dataset.sh,b.dataset.r));
+  $$('#teamPage [data-del]').forEach(b=>b.onclick=()=>db(sb.from('crop_invites').delete().eq('code',b.dataset.del),()=>renderTeam()));
+  $('#fFerme').onchange=e=>{const v=e.target.value.trim();if(!v)return;CO.name=v;db(sb.from('crop_companies').update({name:v}).eq('id',CO.id));toast('Nom enregistré')};
+  bindAccount()}
+function invite(role){modal(role==='associe'?'Inviter un associé':'Inviter un salarié',fld('iL','Pour qui ? (facultatif)','','text','placeholder="ex. Luc"'),()=>{
+  db(sb.from('crop_invites').insert({company_id:CO.id,role,label:$('#iL').value.trim()}).select().single(),r=>{showInvite(r.code,role,r.label);if($('#v-team').classList.contains('on'))renderTeam()})},'Créer l\'invitation')}
+function showInvite(code,role,label){const url=BASE()+'#join-'+code;const msg=`${label?'Salut '+label+', r':'R'}ejoins l'équipe ${CO.name} sur CropWork Pro : ${url} (code ${code})`;
+  setTimeout(()=>{modal('Invitation prête',`<p class="meta" style="margin-top:-6px">Envoie ce lien à ${label?esc(label):'la personne'} : elle crée son compte (ou se connecte avec son compte PailleWork) et arrive directement dans ton équipe comme ${ROLE_L[role].toLowerCase()}.</p>
+    <div class="box" style="text-align:center"><div class="meta">Code d'invitation</div><div class="code" style="font-size:28px;margin-top:4px">${esc(code)}</div></div>
+    <input class="link" readonly value="${esc(url)}"><div class="acts"><button id="cpI">Copier le lien</button><a href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><a href="sms:?&body=${encodeURIComponent(msg)}">SMS</a></div>
+    <p class="note">Valable 30 jours, pour une seule personne.</p>`);
+    $('#cpI').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Lien copié')}catch(e){$('#mbox .link').select()}}},60)}
+function accountHTML(){return`<div class="sec">Mon compte</div>
+  <div class="box"><div style="font-weight:600">${esc(ME.prenom)} ${esc(ME.nom)}</div><div class="meta">${esc(ME.email)} · ${ROLE_L[ROLE]} chez ${esc(CO.name)}</div></div>
+  <div class="acts"><button id="notifBtn">${notifLabel()}</button>${COMPANIES.length>1?'<button id="swCo">Changer d\'exploitation</button>':''}<button id="newCo">Créer / rejoindre une autre exploitation</button><button id="editMe">Modifier mon profil</button>${ROLE!=='owner'?'<button class="warn" id="leave">Quitter l\'exploitation</button>':''}<button class="warn" id="out">Se déconnecter</button></div>
+  <p class="note">${notifNote()} Ton compte est le même que sur PailleWork Pro.</p>`}
+function bindAccount(){$('#notifBtn').onclick=askNotif;const s=$('#swCo');if(s)s.onclick=pickCompany;$('#newCo').onclick=()=>onboarding(true);
+  $('#editMe').onclick=()=>modal('Mon profil',`<div class="two">${fld('mP','Prénom',ME.prenom)}${fld('mN','Nom',ME.nom)}</div>${fld('mT','Téléphone',ME.tel||'','tel')}`,()=>{
+    Object.assign(ME,{prenom:$('#mP').value.trim(),nom:$('#mN').value.trim(),tel:$('#mT').value.trim()});const m=MEMBERS.find(x=>x.user_id===ME.id);if(m)Object.assign(m,{prenom:ME.prenom,nom:ME.nom,tel:ME.tel});
+    db(sb.from('profiles').upsert({user_id:ME.id,prenom:ME.prenom,nom:ME.nom,tel:ME.tel}));refresh()});
+  const l=$('#leave');if(l)l.onclick=()=>confirmBox(`Quitter ${CO.name} ?`,async()=>{await sb.from('crop_members').delete().eq('company_id',CO.id).eq('user_id',ME.id);ls.del('cw-co');start()},'Tu n\'auras plus accès à ses parcelles.');
+  $('#out').onclick=()=>confirmBox('Se déconnecter ?',async()=>{await sb.auth.signOut();location.reload()})}
+function renderProfil(){const done=Object.values(IVS).filter(i=>i.status==='faite'&&i.done_by===ME.id&&i.campagne===CAMP).length;
+  $('#teamPage').innerHTML=`${head('Profil')}
+   <div class="kpi k2"><div><b>${done}</b><span>interventions faites ${campL(CAMP)}</span></div><div><b>${Object.keys(PARCELS).length}</b><span>parcelles</span></div></div>
+   <div class="sec">Équipe</div><div class="day">${MEMBERS.map(m=>`<div class="job" style="cursor:default"><span class="av" style="background:${m.color}">${esc(ini(m))}</span><div><div class="t" style="font-size:15px">${esc(m.prenom)} ${esc(m.nom)}</div><div class="d">${ROLE_L[m.role]}${m.tel&&m.role!=='salarie'?' · <a href="tel:'+esc(m.tel)+'">'+esc(m.tel)+'</a>':''}</div></div></div>`).join('')}</div>
+   ${accountHTML()}`;bindAccount()}
+
+/* ================= notifications ================= */
+const canNotify=()=>'Notification' in window;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent);
+function notifLabel(){if(!canNotify())return'Notifications indisponibles ici';return Notification.permission==='granted'?'Notifications activées ✓':'Activer les notifications'}
+function notifNote(){if(isIOS&&!standalone())return'Sur iPhone, ajoute d\'abord l\'appli à l\'écran d\'accueil (Safari › Partager › Sur l\'écran d\'accueil) et ouvre-la depuis l\'icône pour recevoir les notifications.';
+  return'Les notifications arrivent même quand l\'appli est fermée.'}
+async function askNotif(){if(!canNotify())return toast(isIOS?'Ajoute l\'appli à l\'écran d\'accueil puis ouvre-la depuis l\'icône':'Notifications non disponibles sur ce navigateur');
+  const r=await Notification.requestPermission();if(r==='granted'){const ok=await subscribePush();toast(ok?'Notifications activées, même appli fermée':'Notifications activées')}else toast('Notifications refusées');refresh()}
+let swReg=null,PUSH_ON=false;if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{})}
+const PUSH_KEY='BBf_Wq_de_v2QbwpAu8nzy98yORQe9wtxuJfqD5Emul81jwseKESJQkDwq5IiOfwl4Z-vlU-xOggWwmenwe1FSI';
+const u8key=s=>{const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function subscribePush(){try{if(!ME||!('serviceWorker' in navigator)||!('PushManager' in window)||!canNotify()||Notification.permission!=='granted')return false;
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8key(PUSH_KEY)});
+  const j=sub.toJSON();await sb.from('push_subs').delete().eq('endpoint',j.endpoint);
+  const {error}=await sb.from('push_subs').insert({endpoint:j.endpoint,user_id:ME.id,p256dh:j.keys.p256dh,auth:j.keys.auth,app:'crop'});
+  PUSH_ON=!error;return PUSH_ON}catch(e){console.warn('push',e);return false}}
+function notify(text){toast(text);try{if(navigator.vibrate)navigator.vibrate(120)}catch(e){}
+  if(!PUSH_ON&&canNotify()&&Notification.permission==='granted'&&(document.hidden||!document.hasFocus())){
+    const o={body:text,icon:'apple-touch-icon.png',badge:'icon-192.png',tag:'cw-'+Date.now()};
+    if(swReg)swReg.showNotification('CropWork Pro',o).catch(()=>{});else try{new Notification('CropWork Pro',o)}catch(e){}}}
+
+/* ================= données Supabase ================= */
+const SB_URL='https://pubeyoebhqsmuyfmxfpc.supabase.co',SB_KEY='sb_publishable_XTFXuhtOcRJr6ZCg2um0dA_9yG8Ac6E';
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,lock:async(name,acquireTimeout,fn)=>await fn()}});
+const TO=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
+let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},IVS={},EVENTS=[],PK=new Map(),chan=null;
+const isMgr=()=>ROLE==='owner'||ROLE==='associe';
+const KEY=p=>p.rpg_id||('p:'+p.id);
+const nameOf=uid=>{if(uid===ME?.id)return ME.prenom||'Moi';const m=MEMBERS.find(x=>x.user_id===uid);return m?(m.prenom||'Quelqu\'un'):'Quelqu\'un'};
+function db(q,ok){Promise.resolve(q).then(({data,error})=>{if(error){toast('Erreur : '+error.message);console.warn(error)}else if(ok)ok(data)})}
+function logEvent(p,kind,text,target){const row={company_id:CO.id,parcel_id:p?p.id:null,actor:ME.id,kind,text,target:target&&target.length?target:null,managers_only:!target&&!isMgr()};
+  db(sb.from('crop_events').insert(row))}
+async function loadCompany(){const c=CO.id;
+  const [m,p,iv,e]=await Promise.all([sb.from('crop_members').select('*').eq('company_id',c),sb.from('crop_parcels').select('*').eq('company_id',c),sb.from('crop_interventions').select('*').eq('company_id',c).gte('campagne',CAMP_NOW-6),sb.from('crop_events').select('*').eq('company_id',c).order('created_at',{ascending:false}).limit(30)]);
+  const ids=(m.data||[]).map(x=>x.user_id);const pr=ids.length?(await sb.from('profiles').select('*').in('user_id',ids)).data||[]:[];
+  MEMBERS=(m.data||[]).map(x=>Object.assign({prenom:'',nom:'',tel:''},pr.find(y=>y.user_id===x.user_id)||{},x)).sort((a,b)=>({owner:0,associe:1,salarie:2}[a.role]-{owner:0,associe:1,salarie:2}[b.role]));
+  ROLE=(MEMBERS.find(x=>x.user_id===ME.id)||{}).role;
+  PARCELS={};PK=new Map();(p.data||[]).forEach(r=>{PARCELS[r.id]=r;PK.set(KEY(r),r.id)});
+  IVS={};(iv.data||[]).forEach(r=>IVS[r.id]=r);EVENTS=e.data||[];subscribe()}
+function subscribe(){if(chan)sb.removeChannel(chan);const f=`company_id=eq.${CO.id}`;
+  chan=sb.channel('cw-'+CO.id)
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_parcels',filter:f},pl=>{
+      if(pl.eventType==='DELETE'){const old=PARCELS[pl.old.id];if(old){delete PARCELS[old.id];PK.delete(KEY(old));const k=KEY(old);if(!isMgr()){const ft=feats.get(k);if(ft){vec.removeLayer(ft.layer);feats.delete(k)}}else setLabel(k)}}
+      else{const r=pl.new;const k=KEY(r);PARCELS[r.id]=r;PK.set(k,r.id);if(!feats.has(k)&&r.geo)addFeature(k,r.geo,{surf_parc:r.surface});else setLabel(k)}
+      restyle();if(curId)renderSheet();refresh()})
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_interventions',filter:f},pl=>{if(pl.eventType==='DELETE')delete IVS[pl.old.id];else IVS[pl.new.id]=pl.new;relabel();restyle();if(curId&&!$('#modal').classList.contains('on'))renderSheet();refresh()})
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'crop_events',filter:f},pl=>{const e=pl.new;EVENTS.unshift(e);EVENTS=EVENTS.slice(0,30);
+      if(e.actor!==ME.id&&(isMgr()||!e.managers_only)&&(!e.target||e.target.includes(ME.id)||isMgr()))notify(`${nameOf(e.actor)} ${e.text}`);refresh()})
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_members',filter:f},async()=>{const rows=(await sb.from('crop_members').select('*').eq('company_id',CO.id)).data||[];
+      if(!rows.find(x=>x.user_id===ME.id)){toast('Tu ne fais plus partie de cette exploitation');ls.del('cw-co');return start()}
+      const pr=(await sb.from('profiles').select('*').in('user_id',rows.map(x=>x.user_id))).data||[];
+      MEMBERS=rows.map(x=>Object.assign({prenom:'',nom:'',tel:''},pr.find(y=>y.user_id===x.user_id)||{},x));const r=(MEMBERS.find(x=>x.user_id===ME.id)||{}).role;if(r!==ROLE){ROLE=r;boot()}refresh()})
+   .subscribe()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CO&&ME){loadCompany().then(()=>{redraw();refresh()})}});
+
+/* ================= connexion ================= */
+const LG=$('#login');let JOIN_MEM=null;
+function readJoin(){const m=location.hash.match(/^#join-([A-Za-z0-9]+)/);if(m){JOIN_MEM=m[1].toUpperCase();ls.set('cw-join',JOIN_MEM);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
+readJoin();window.addEventListener('hashchange',()=>{readJoin();if(JOIN_MEM)start()});
+const pendingJoinF=()=>ls.get('cw-join')||JOIN_MEM;
+function screen(html){LG.classList.add('on');LG.innerHTML=`<div><img src="apple-touch-icon.png" alt="" width="64" height="64" style="border-radius:16px;display:block;margin-bottom:14px">${html}</div>`}
+function authScreen(mode='login',msg=''){const join=pendingJoinF();
+  screen(`<div class="brand">CropWork Pro</div><h1>${mode==='login'?'Connexion':'Créer mon compte'}</h1>
+   <p class="meta" style="margin:0 0 6px">${join?'Tu as été invité à rejoindre une équipe. ':''}Même compte que PailleWork Pro.</p>
+   ${msg?`<div class="warnbox">${msg}</div>`:''}
+   <form id="af" style="margin-top:14px">
+    ${mode==='signup'?`<div class="two">${fld('aP','Prénom','','text','autocomplete="given-name" required')}${fld('aN','Nom','','text','autocomplete="family-name"')}</div>`:''}
+    ${fld('aE','Email','','email','autocomplete="email" required')}
+    ${fld('aW','Mot de passe'+(mode==='signup'?' (8 caractères minimum)':''),'','password',`autocomplete="${mode==='signup'?'new-password':'current-password'}" required minlength="${mode==='signup'?8:1}"`)}
+    <div class="big" style="margin-top:6px"><button class="pri" type="submit">${mode==='login'?'Se connecter':'Créer mon compte'}</button></div></form>
+   <p class="meta" style="margin-top:14px;text-align:center">${mode==='login'?'Pas encore de compte ? <button id="sw" style="text-decoration:underline;font-weight:600">Créer un compte</button>':'Déjà un compte ? <button id="sw" style="text-decoration:underline;font-weight:600">Se connecter</button>'}</p>
+   ${mode==='login'?'<p class="meta" style="text-align:center;margin:0"><button id="fg" style="text-decoration:underline;font-size:13px;color:var(--mute)">Mot de passe oublié</button></p>':''}`);
+  $('#sw').onclick=()=>authScreen(mode==='login'?'signup':'login');
+  const fg=$('#fg');if(fg)fg.onclick=async()=>{const e=$('#aE').value.trim();if(!e)return toast('Tape ton email d\'abord');const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:BASE()});toast(error?error.message:'Email de réinitialisation envoyé')};
+  $('#af').onsubmit=async ev=>{ev.preventDefault();const btn=$('#af button[type=submit]');btn.disabled=true;btn.textContent='Patiente…';
+    const email=$('#aE').value.trim(),password=$('#aW').value;const fail=m=>{btn.disabled=false;authScreen(mode,m)};
+    if(mode==='login'){let error;try{({error}=await TO(sb.auth.signInWithPassword({email,password})))}catch(x){return fail('La connexion ne répond pas. Vérifie ton réseau puis réessaie.')}btn.disabled=false;
+      if(error)return authScreen('login',/confirm/i.test(error.message)?'Ton email n\'est pas encore confirmé : clique sur le lien reçu par mail, puis reconnecte-toi.':'Email ou mot de passe incorrect.');return start()}
+    const prenom=$('#aP').value.trim(),nom=$('#aN').value.trim();
+    let data,error;try{({data,error}=await TO(sb.auth.signUp({email,password,options:{data:{prenom,nom},emailRedirectTo:BASE()}}),20000))}catch(x){return fail('La création du compte ne répond pas. Vérifie ton réseau puis réessaie.')}btn.disabled=false;
+    if(error)return authScreen('signup',/rate/i.test(error.message)?'Trop d\'inscriptions en peu de temps : réessaie dans une heure.':/registered|already/i.test(error.message)?'Un compte existe déjà avec cet email (sans doute ton compte PailleWork) : connecte-toi.':esc(error.message));
+    if(!data.session)return authScreen('login',`Compte créé ! Ouvre le mail envoyé à <b>${esc(email)}</b> et clique sur le lien de confirmation, puis reviens ici te connecter.`);
+    start()}}
+function onboarding(extra){const join=pendingJoinF();
+  screen(`<div class="brand">CropWork Pro</div><h1>${extra?'Une autre exploitation':'Bienvenue'+(ME.prenom?' '+esc(ME.prenom):'')}</h1>
+   <p class="meta" style="margin:0 0 16px">Tu es exploitant ? Crée ton exploitation. Tu es salarié ou associé ? Entre le code reçu.</p>
+   <div class="box"><b style="font-weight:600">Rejoindre une équipe</b><div class="inl" style="margin-top:8px"><input id="jc" placeholder="Code d'invitation" value="${esc(join||'')}" style="text-transform:uppercase;letter-spacing:.1em" aria-label="Code d'invitation"><button class="btn" id="jg" style="height:42px">Rejoindre</button></div><div class="meta" id="ji" style="margin-top:6px"></div></div>
+   <div class="box"><b style="font-weight:600">Créer mon exploitation</b><div class="inl" style="margin-top:8px"><input id="cn" placeholder="ex. EARL du Moulin" aria-label="Nom de l'exploitation"><button class="btn" id="cg" style="height:42px">Créer</button></div></div>
+   <div class="acts" style="justify-content:center">${extra||COMPANIES.length?'<button id="back">Retour</button>':''}<button id="out2">Se déconnecter</button></div>`);
+  const look=async()=>{const c=$('#jc').value.trim();if(c.length<6){$('#ji').textContent='';return}const {data}=await sb.rpc('crop_invite_info',{p_code:c});const i=data&&data[0];
+    $('#ji').textContent=i?(i.valid?`Équipe « ${i.company} » · ${ROLE_L[i.role].toLowerCase()}`:'Cette invitation a déjà été utilisée ou a expiré'):'Code inconnu (vérifie que c\'est bien un code CropWork)'};
+  $('#jc').oninput=look;look();
+  $('#jg').onclick=async()=>{const {data,error}=await sb.rpc('crop_accept_invite',{p_code:$('#jc').value.trim()});if(error)return toast(error.message);
+    JOIN_MEM=null;ls.del('cw-join');ls.set('cw-co',data);toast('Bienvenue dans l\'équipe !');start()};
+  $('#cg').onclick=async()=>{const n=$('#cn').value.trim();if(!n)return toast('Donne un nom à ton exploitation');
+    const {data,error}=await sb.from('crop_companies').insert({name:n,created_by:ME.id}).select().single();if(error)return toast(error.message);ls.set('cw-co',data.id);start()};
+  const b=$('#back');if(b)b.onclick=()=>{JOIN_MEM=null;ls.del('cw-join');if(CO)LG.classList.remove('on');else start()};$('#out2').onclick=async()=>{await sb.auth.signOut();location.reload()}}
+function pickCompany(){modal('Changer d\'exploitation',COMPANIES.map(c=>`<button class="row" data-c="${c.id}"><div><div class="t">${esc(c.name)}</div><div class="d">${ROLE_L[c.role]}</div></div>${c.id===CO.id?'<span class="r">✓</span>':''}</button>`).join(''));
+  $$('#mbox [data-c]').forEach(b=>b.onclick=()=>{ls.set('cw-co',b.dataset.c);$('#modal').classList.remove('on');start()})}
+async function start(){try{await start0()}catch(e){console.warn(e);screen(`<div class="brand">CropWork Pro</div><h1>Oups</h1><p class="meta">Impossible de charger tes données (${esc(e.message||e)}).</p><div class="big"><button class="pri" onclick="location.reload()">Réessayer</button></div>`)}}
+async function start0(){LG.classList.add('on');LG.innerHTML='<div style="text-align:center" class="meta">Chargement…</div>';
+  let session=null;try{({data:{session}}=await TO(sb.auth.getSession(),10000))}catch(x){}if(!session)return authScreen('login');
+  const u=session.user;let {data:pr}=await sb.from('profiles').select('*').eq('user_id',u.id).maybeSingle();
+  if(!pr){pr={user_id:u.id,prenom:u.user_metadata?.prenom||'',nom:u.user_metadata?.nom||'',tel:''};await sb.from('profiles').upsert(pr)}
+  ME={id:u.id,email:u.email,prenom:pr.prenom,nom:pr.nom,tel:pr.tel};
+  const {data:ms}=await sb.from('crop_members').select('role,company_id,crop_companies(name)').eq('user_id',u.id);
+  COMPANIES=(ms||[]).map(m=>({id:m.company_id,name:m.crop_companies?m.crop_companies.name:'Exploitation',role:m.role}));
+  if(!COMPANIES.length||pendingJoinF())return onboarding();
+  const want=ls.get('cw-co');CO=COMPANIES.find(c=>c.id===want)||COMPANIES[0];ls.set('cw-co',CO.id);
+  await loadCompany();LG.classList.remove('on');boot();subscribePush()}
+sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){modal('Nouveau mot de passe',fld('np','Nouveau mot de passe','','password','minlength="8" autofocus'),()=>{sb.auth.updateUser({password:$('#np').value}).then(({error})=>toast(error?error.message:'Mot de passe changé'))})}});
+
+/* ================= navigation & démarrage ================= */
+function legend(){const el=$('#legend');const c={};Object.values(PARCELS).forEach(p=>{const k=cultOf(p)||'À définir';c[k]=(c[k]||0)+(+p.surface||0)});const ks=Object.keys(c).sort((a,b)=>c[b]-c[a]);
+  el.style.display=ks.length?'block':'none';el.innerHTML=`<div class="lgh">${campL(CAMP)}</div>`+ks.slice(0,8).map(k=>`<div><i style="background:${cultCol(k)||'#fff'};border:1px solid #0003"></i>${esc(k)} · ${fmt(c[k],1)} ha</div>`).join('')}
+function show(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='map')setTimeout(()=>map.invalidateSize(),50);if(v==='map'&&selMode)selbar();else $('#selbar').classList.remove('on');refresh()}
+const ICON={map:'<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.6 3.5 5.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',bilan:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
+function redraw(){vec.clearLayers();feats.clear();lastKey='';Object.values(PARCELS).forEach(p=>p.geo&&addFeature(KEY(p),p.geo,{surf_parc:p.surface}));restyle();legend();loadRPG()}
+let booted=false;
+function boot(){closeSheet();setSel(false);
+  const TB=isMgr()?[['map','Carte','map'],['plan','Planning','plan'],['bilan','Bilan','bilan'],['team','Équipe','team']]:[['map','Carte','map'],['plan','Mes tâches','list'],['team','Profil','me']];
+  $('#tabs').innerHTML=TB.map(([v,l,i],k)=>`<button data-v="${v}" class="${k===0?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICON[i]}</svg>${l}</button>`).join('');
+  $$('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+  $('#selBtn').style.display=isMgr()?'grid':'none';$('#searchWrap').style.visibility=isMgr()?'visible':'hidden';
+  redraw();show('map');
+  const g=L.featureGroup();feats.forEach(f=>g.addLayer(L.geoJSON(f.geo)));if(g.getLayers().length)map.fitBounds(g.getBounds().pad(.25),{maxZoom:16});
+  if(!isMgr())startGPS(false);
+  if(!booted&&canNotify()&&Notification.permission==='default'&&(!isIOS||standalone()))setTimeout(()=>toast('Active les notifications dans l\'onglet '+(isMgr()?'Équipe':'Profil')),1500);
+  booted=true}
+start();
+}
+
+</script>
+</body>
+</html>
