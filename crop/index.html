@@ -744,9 +744,9 @@ const BAT_T=['Stabulation libre','Stabulation entravée','Aire paillée','Logett
 const LOTCOL=['#8c4a2f','#2f6f8c','#6b4f8c','#4f7a5a','#a8842e','#9a4a3f','#2f7f86','#5a5a52'];
 const ESP_ICO={Bovin:'🐄',Ovin:'🐑',Caprin:'🐐','Équin':'🐎',Porcin:'🐖',Volaille:'🐓',Autre:'🐾'};
 const animsOf=lid=>Object.values(ANIM).filter(a=>a.lot_id===lid&&!a.sorti);
-const openMouv=lid=>Object.values(MOUV).filter(m=>m.lot_id===lid&&!m.sortie).sort((a,b)=>(b.entree||'').localeCompare(a.entree||''))[0];
-const lotsAtParcel=pid=>Object.values(MOUV).filter(m=>m.parcel_id===pid&&!m.sortie&&LOTS[m.lot_id]);
-const lotsAtBat=bid=>Object.values(MOUV).filter(m=>m.bat_id===bid&&!m.sortie&&LOTS[m.lot_id]);
+const openMouv=lid=>Object.values(MOUV).filter(m=>m.lot_id===lid&&!m.sortie&&!m.prevu).sort((a,b)=>(b.entree||'').localeCompare(a.entree||''))[0];
+const lotsAtParcel=pid=>Object.values(MOUV).filter(m=>m.parcel_id===pid&&!m.sortie&&!m.prevu&&LOTS[m.lot_id]);
+const lotsAtBat=bid=>Object.values(MOUV).filter(m=>m.bat_id===bid&&!m.sortie&&!m.prevu&&LOTS[m.lot_id]);
 const days=d=>Math.max(0,Math.round((new Date(TODAY+'T12:00')-new Date(d+'T12:00'))/864e5));
 const nbOf=m=>m.nb!=null?m.nb:animsOf(m.lot_id).length;
 function age(d){if(!d)return'—';const a=new Date(d+'T12:00'),n=new Date(TODAY+'T12:00');let mo=(n.getFullYear()-a.getFullYear())*12+n.getMonth()-a.getMonth();if(n.getDate()<a.getDate())mo--;
@@ -762,7 +762,7 @@ function renderElev(){batLayer.clearLayers();elevLayer.clearLayers();if(!ELEV())
     const lay=L.geoJSON({type:'Feature',geometry:b.geo},{style:{color:'#3b2a1a',weight:2.5,fillColor:'#7a5a3a',fillOpacity:.55}}).addTo(batLayer);
     lay.bindTooltip(`🏠 ${esc(b.nom)}${n?' · '+n+' animaux':''}`,{permanent:true,direction:'center',className:'lbl'});
     lay.on('click',e=>{L.DomEvent.stop(e);if(drawBat)return addPt(e.latlng);batModal(b.id)})});
-  const byP={};Object.values(MOUV).filter(m=>!m.sortie&&m.parcel_id&&LOTS[m.lot_id]&&PARCELS[m.parcel_id]).forEach(m=>(byP[m.parcel_id]=byP[m.parcel_id]||[]).push(m));
+  const byP={};Object.values(MOUV).filter(m=>!m.sortie&&!m.prevu&&m.parcel_id&&LOTS[m.lot_id]&&PARCELS[m.parcel_id]).forEach(m=>(byP[m.parcel_id]=byP[m.parcel_id]||[]).push(m));
   Object.entries(byP).forEach(([pid,ms])=>{const p=PARCELS[pid];if(!p.geo)return;const c=centerOf(p.geo);
     const html=ms.map(m=>{const l=LOTS[m.lot_id];return`<span style="background:${l.couleur||'#8c4a2f'}">${ESP_ICO[l.espece]||'🐾'} ${nbOf(m)}</span>`}).join('');
     L.marker(c,{icon:L.divIcon({className:'',html:`<div class="elb">${html}</div>`,iconSize:[10,10],iconAnchor:[-14,26]}),interactive:false}).addTo(elevLayer)})}
@@ -783,20 +783,41 @@ function drawBar(){const b=$('#selbar');if(!drawBat){b.classList.remove('on');re
       BATS[data.id]=data;stopDraw();renderElev();refresh();toast('Bâtiment enregistré')},'Enregistrer')}}
 function stopDraw(){if(drawBat){map.removeLayer(drawBat.lay);drawBat=null}hint();$('#selbar').classList.remove('on')}
 /* placer / sortir un lot */
+const placeName=m=>!m?'nulle part':m.parcel_id&&PARCELS[m.parcel_id]?PARCELS[m.parcel_id].nom:m.bat_id&&BATS[m.bat_id]?BATS[m.bat_id].nom:'?';
 function placeLot(o){const lots=Object.values(LOTS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));if(!lots.length)return toast('Créez d\'abord un lot dans l\'onglet Élevage');
   const targets=[...Object.values(PARCELS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr',{numeric:true})).map(p=>['p:'+p.id,'🌿 '+p.nom+(/Prairie|Luzerne|Méteil|Couvert/.test(cultOf(p))?' · '+cultOf(p):'')]),...Object.values(BATS).map(b=>['b:'+b.id,'🏠 '+b.nom])];
-  const cur=o.parcel?'p:'+o.parcel.id:o.bat?'b:'+o.bat.id:'';const l0=o.lot||lots[0];
-  modal(o.parcel?'Mettre un lot au pâturage':o.bat?'Rentrer un lot':'Déplacer le lot',`<label class="fld"><span>Lot</span><select id="mL">${lots.map(l=>`<option value="${l.id}" ${l.id===l0.id?'selected':''}>${esc(l.nom)} · ${animsOf(l.id).length} animaux</option>`).join('')}</select></label>
-   <label class="fld"><span>Où ?</span><select id="mW">${targets.map(([k,v])=>`<option value="${k}" ${k===cur?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
-   <div class="two">${fld('mD','Date d\'entrée',TODAY,'date')}${fld('mN','Nombre d\'animaux',animsOf(l0.id).length||'','number','inputmode="numeric"')}</div>
-   ${fld('mNote','Note','','text','placeholder="ex. fil avant, abreuvoir à remplir"')}
+  const cur=o.parcel?'p:'+o.parcel.id:o.bat?'b:'+o.bat.id:'';const l0=o.lot||lots[0];const mgr=isMgr();let plan=!!o.plan&&mgr;
+  modal(plan?'Planifier un déplacement':o.parcel?'Mettre un lot au pâturage':o.bat?'Rentrer un lot':'Déplacer le lot',`${mgr?`<div class="seg" style="grid-template-columns:1fr 1fr" id="mWhen"><button data-w="now" class="${plan?'':'on'}">Maintenant</button><button data-w="plan" class="${plan?'on':''}">Planifier pour l'équipe</button></div>`:''}
+   <label class="fld"><span>Lot</span><select id="mL">${lots.map(l=>`<option value="${l.id}" ${l.id===l0.id?'selected':''}>${esc(l.nom)} · ${animsOf(l.id).length} animaux</option>`).join('')}</select></label>
+   <label class="fld"><span>Vers où ?</span><select id="mW"><option value="">—</option>${targets.map(([k,v])=>`<option value="${k}" ${k===cur?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+   <div class="two">${fld('mD',plan?'Date prévue':'Date d\'entrée',TODAY,'date')}${fld('mN','Nombre d\'animaux',animsOf(l0.id).length||'','number','inputmode="numeric"')}</div>
+   ${mgr?`<div id="mTeamW" style="${plan?'':'display:none'}"><div class="sec" style="margin-top:0">Qui s'en occupe ?</div><div class="chips" id="mTeam">${MEMBERS.map(m=>`<button class="chip" data-w="${m.user_id}"><span class="av" style="background:${m.color}">${esc(ini(m))}</span>${esc(m.prenom||'?')}</button>`).join('')}</div></div>`:''}
+   ${fld('mNote','Consigne / note','','text','placeholder="ex. fil avant, abreuvoir à remplir"')}
    <p class="note" id="mInfo"></p>`,async()=>{const lid=$('#mL').value,w=$('#mW').value,entree=$('#mD').value||TODAY,nb=parseInt($('#mN').value,10);if(!w){toast('Choisissez où');return false}
-    const old=openMouv(lid);if(old){old.sortie=entree;await sb.from('crop_mouv').update({sortie:entree}).eq('id',old.id)}
-    const row={company_id:CO.id,lot_id:lid,entree,nb:isNaN(nb)?null:nb,note:$('#mNote').value.trim(),parcel_id:w[0]==='p'?w.slice(2):null,bat_id:w[0]==='b'?w.slice(2):null};
+    const old=openMouv(lid);const row={company_id:CO.id,lot_id:lid,entree,nb:isNaN(nb)?null:nb,note:$('#mNote').value.trim(),parcel_id:w[0]==='p'?w.slice(2):null,bat_id:w[0]==='b'?w.slice(2):null};const l=LOTS[lid];
+    if(plan){const tm=$$('#mTeam .chip.on').map(b=>b.dataset.w);row.prevu=true;row.team=tm;
+      const {data,error}=await sb.from('crop_mouv').insert(row).select().single();if(error){toast('Erreur : '+error.message);return false}MOUV[data.id]=data;refresh();if(curId)renderSheet();
+      logEvent(row.parcel_id?PARCELS[row.parcel_id]:null,'plan',`t'a confié : déplacer le lot ${l.nom} (${nbOf(data)} animaux) de ${placeName(old)} vers ${placeName(data)} le ${dShort(entree)}${row.note?' · '+row.note:''}`,tm.filter(x=>x!==ME.id).length?tm:null);
+      toast('Déplacement planifié');return}
+    if(old){old.sortie=entree;await sb.from('crop_mouv').update({sortie:entree}).eq('id',old.id)}
     const {data,error}=await sb.from('crop_mouv').insert(row).select().single();if(error){toast('Erreur : '+error.message);return false}
-    MOUV[data.id]=data;renderElev();refresh();if(curId)renderSheet();const l=LOTS[lid];const where=row.parcel_id?'au pâturage sur '+PARCELS[row.parcel_id].nom:'dans '+BATS[row.bat_id].nom;
+    MOUV[data.id]=data;renderElev();refresh();if(curId)renderSheet();const where=row.parcel_id?'au pâturage sur '+PARCELS[row.parcel_id].nom:'dans '+BATS[row.bat_id].nom;
     logEvent(row.parcel_id?PARCELS[row.parcel_id]:null,'elev',`a mis le lot ${l.nom} (${nbOf(data)} animaux) ${where} le ${dShort(entree)}`);toast('Lot placé')},'Valider');
-  const info=()=>{const m=openMouv($('#mL').value);$('#mInfo').innerHTML=m?'Actuellement : '+placeTxt(m)+'. Il en sortira à la date d\'entrée choisie.':'';$('#mN').value=animsOf($('#mL').value).length||''};$('#mL').onchange=info;info()}
+  const info=()=>{const m=openMouv($('#mL').value);$('#mInfo').innerHTML=m?'Actuellement : '+placeTxt(m)+(plan?'.':'. Il en sortira à la date d\'entrée choisie.'):'';$('#mN').value=animsOf($('#mL').value).length||''};$('#mL').onchange=info;info();
+  $$('#mWhen button').forEach(b=>b.onclick=()=>{plan=b.dataset.w==='plan';$$('#mWhen button').forEach(x=>x.classList.toggle('on',x===b));$('#mTeamW').style.display=plan?'':'none';$('#mD').previousElementSibling.textContent=plan?'Date prévue':'Date d\'entrée';$('#mbox h3').textContent=plan?'Planifier un déplacement':'Déplacer le lot';info()});
+  $$('#mTeam .chip').forEach(b=>b.onclick=()=>b.classList.toggle('on'))}
+function doMove(mid){const m=MOUV[mid];if(!m)return;const l=LOTS[m.lot_id];if(!l)return;const from=openMouv(m.lot_id);
+  modal('Déplacement fait ?',`<p class="meta" style="margin-top:-6px">🚚 ${esc(l.nom)} : ${esc(placeName(from))} → ${esc(placeName(m))}</p>${m.note?`<div class="box">${esc(m.note)}</div>`:''}<div class="two">${fld('xD','Fait le',TODAY,'date')}${fld('xN','Nombre d\'animaux',m.nb!=null?m.nb:animsOf(l.id).length,'number','inputmode="numeric"')}</div>`,async()=>{
+    const d=$('#xD').value||TODAY,nb=parseInt($('#xN').value,10);
+    if(from&&from.id!==m.id){from.sortie=d;await sb.from('crop_mouv').update({sortie:d}).eq('id',from.id)}
+    const f={prevu:false,entree:d,nb:isNaN(nb)?null:nb,done_by:ME.id};Object.assign(m,f);const {error}=await sb.from('crop_mouv').update(f).eq('id',m.id);if(error){toast('Erreur : '+error.message);return false}
+    renderElev();refresh();if(curId)renderSheet();
+    logEvent(m.parcel_id?PARCELS[m.parcel_id]:null,'done',`a déplacé le lot ${l.nom} (${nbOf(m)} animaux) de ${placeName(from)} vers ${placeName(m)}`);toast(isMgr()?'Déplacement fait':'Déplacement fait, le patron est prévenu')},'✓ C\'est fait')}
+const plannedMoves=f=>Object.values(MOUV).filter(m=>m.prevu&&LOTS[m.lot_id]&&(!f||f(m))).sort((a,b)=>a.entree.localeCompare(b.entree));
+const pmRow=m=>{const l=LOTS[m.lot_id];if(!l)return'';const from=openMouv(m.lot_id);const ws=(m.team||[]).map(id=>MEMBERS.find(x=>x.user_id===id)).filter(Boolean);const late=m.entree<TODAY;const can=isMgr()||(m.team||[]).includes(ME.id);
+  return`<div class="job" style="cursor:default"><span class="dot" style="background:${l.couleur}"></span><div style="flex:1;min-width:0"><div class="t" style="font-size:14.5px">🚚 ${esc(l.nom)} · ${esc(placeName(from))} → ${m.parcel_id?'🌿':'🏠'} ${esc(placeName(m))}</div><div class="d"><span class="${late?'late':''}">${late?'en retard · ':''}prévu le ${dMini(m.entree)}</span>${nbOf(m)?' · '+nbOf(m)+' animaux':''}${m.note?' · '+esc(m.note):''}</div></div><span class="avs">${ws.slice(0,3).map(w=>`<span class="av" style="background:${w.color}">${esc(ini(w))}</span>`).join('')}</span>${can?`<button class="okb" data-mdo="${m.id}">✓ Fait</button>`:''}${isMgr()?`<button class="okb" style="background:#b3261e" data-mx="${m.id}" aria-label="Annuler ce déplacement">✕</button>`:''}</div>`};
+function bindPm(root){$$(root+' [data-mdo]').forEach(b=>b.onclick=e=>{e.stopPropagation();doMove(b.dataset.mdo)});
+  $$(root+' [data-mx]').forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.mx;confirmBox('Annuler ce déplacement prévu ?',()=>{delete MOUV[id];renderElev();refresh();if(curId)renderSheet();db(sb.from('crop_mouv').delete().eq('id',id))})})}
 function sortirLot(mid){const m=MOUV[mid];if(!m)return;const l=LOTS[m.lot_id];
   modal('Sortir le lot '+(l?l.nom:''),`<p class="meta" style="margin-top:-6px">${placeTxt(m)}</p>${fld('sD','Date de sortie',TODAY,'date')}`,async()=>{const s=$('#sD').value||TODAY;m.sortie=s;
     const {error}=await sb.from('crop_mouv').update({sortie:s}).eq('id',mid);if(error){toast('Erreur : '+error.message);return false}renderElev();refresh();if(curId)renderSheet();
@@ -805,15 +826,15 @@ const mouvRow=m=>{const l=LOTS[m.lot_id];if(!l)return'';const p=m.parcel_id&&PAR
   return`<div class="job" style="cursor:default"><span class="dot" style="background:${l.couleur}"></span><div><div class="t" style="font-size:14.5px">${esc(l.nom)} · ${p?'🌿 '+esc(p.nom):b?'🏠 '+esc(b.nom):'?'}</div><div class="d">${dMini(m.entree)} → ${m.sortie?dMini(m.sortie):'en cours'} · ${d} j${nbOf(m)?' · '+nbOf(m)+' animaux':''}${m.note?' · '+esc(m.note):''}</div></div>${!m.sortie?`<button class="okb" style="background:var(--ink)" data-out="${m.id}">Sortir</button>`:''}</div>`};
 function elevSheetHTML(p){if(!ELEV())return'';const cur=lotsAtParcel(p.id),hist=Object.values(MOUV).filter(m=>m.parcel_id===p.id&&m.sortie).sort((a,b)=>b.entree.localeCompare(a.entree)).slice(0,5);
   const ja=cur.reduce((a,m)=>a+nbOf(m),0);
-  return`<div class="sec">Pâturage${cur.length?` · ${ja} animaux depuis ${Math.max(...cur.map(m=>days(m.entree)))} j`:''}</div><div class="day">${cur.map(mouvRow).join('')||'<div class="meta">Aucun lot sur cette parcelle.</div>'}${hist.length?'<div class="meta" style="margin-top:8px">Derniers passages</div>'+hist.map(mouvRow).join(''):''}</div>
-   <div class="acts" style="margin-bottom:6px"><button id="pPat">🐄 Mettre un lot au pâturage</button></div>`}
-function bindElevSheet(p){const b=$('#pPat');if(b)b.onclick=()=>placeLot({parcel:p});$$('#shBody [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out))}
+  return`<div class="sec">Pâturage${cur.length?` · ${ja} animaux depuis ${Math.max(...cur.map(m=>days(m.entree)))} j`:''}</div><div class="day">${plannedMoves(m=>m.parcel_id===p.id||(openMouv(m.lot_id)||{}).parcel_id===p.id).map(pmRow).join('')}${cur.map(mouvRow).join('')||'<div class="meta">Aucun lot sur cette parcelle.</div>'}${hist.length?'<div class="meta" style="margin-top:8px">Derniers passages</div>'+hist.map(mouvRow).join(''):''}</div>
+   <div class="acts" style="margin-bottom:6px"><button id="pPat">🐄 Mettre un lot au pâturage</button>${isMgr()?'<button id="pPlan">🚚 Planifier une entrée</button>':''}</div>`}
+function bindElevSheet(p){const b=$('#pPat');if(b)b.onclick=()=>placeLot({parcel:p});const pp=$('#pPlan');if(pp)pp.onclick=()=>placeLot({parcel:p,plan:true});$$('#shBody [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out));bindPm('#shBody')}
 /* modales lots, animaux, bâtiments */
 function lotModal(lid){const l=LOTS[lid];if(!l)return;const an=animsOf(lid).sort((a,b)=>(a.boucle||'').localeCompare(b.boucle||'',undefined,{numeric:true}));const m=openMouv(lid);
   modal(`${ESP_ICO[l.espece]||''} ${l.nom}`,`<p class="meta" style="margin-top:-6px">${esc(l.espece)} · ${an.length} animaux · ${placeTxt(m)}</p>
-   <div class="acts" style="margin-top:0"><button class="pri" id="lMove">Déplacer le lot</button>${m?`<button id="lOut">Sortir</button>`:''}<button id="lAdd">+ Ajouter des animaux</button><button id="lEdit">Modifier le lot</button></div>
+   <div class="acts" style="margin-top:0"><button class="pri" id="lMove">Déplacer le lot</button>${isMgr()?'<button id="lPlan">🚚 Planifier</button>':''}${m?`<button id="lOut">Sortir</button>`:''}<button id="lAdd">+ Ajouter des animaux</button><button id="lEdit">Modifier le lot</button></div>
    <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Boucle</th><th>Nom</th><th>Sexe</th><th>Naissance</th><th>Âge</th></tr></thead><tbody>${an.map(a=>`<tr data-an="${a.id}"><td>${esc(a.boucle)}</td><td>${esc(a.nom||'')}</td><td>${esc(a.sexe||'')}</td><td>${a.naissance?new Date(a.naissance+'T12:00').toLocaleDateString('fr-FR'):'—'}</td><td>${age(a.naissance)}</td></tr>`).join('')||'<tr><td colspan="5" class="meta">Aucun animal dans ce lot.</td></tr>'}</tbody></table></div>`);
-  $('#lMove').onclick=()=>placeLot({lot:l});const o=$('#lOut');if(o)o.onclick=()=>sortirLot(m.id);$('#lAdd').onclick=()=>bulkAnim(lid);$('#lEdit').onclick=()=>lotForm(lid);
+  $('#lMove').onclick=()=>placeLot({lot:l});const lp=$('#lPlan');if(lp)lp.onclick=()=>placeLot({lot:l,plan:true});const o=$('#lOut');if(o)o.onclick=()=>sortirLot(m.id);$('#lAdd').onclick=()=>bulkAnim(lid);$('#lEdit').onclick=()=>lotForm(lid);
   $$('#mbox [data-an]').forEach(t=>t.onclick=()=>animForm(t.dataset.an))}
 function lotForm(lid){const l=lid?LOTS[lid]:null;const col=l?l.couleur:LOTCOL[Object.keys(LOTS).length%LOTCOL.length];
   modal(l?'Modifier le lot':'Nouveau lot',`${fld('lN','Nom du lot',l?l.nom:'','text','placeholder="ex. Génisses 2024, Vaches taries" autofocus')}
@@ -857,25 +878,26 @@ function bulkAnim(lid){const ks=Object.keys(LOTS);if(!lid&&ks.length===1)lid=ks[
   $('#kOne').onclick=()=>{const v=$('#kL').value;$('#modal').classList.remove('on');setTimeout(()=>animForm(null,v||null),60)}}
 function batModal(bid){const b=BATS[bid];if(!b)return;const ls=lotsAtBat(bid),hist=Object.values(MOUV).filter(m=>m.bat_id===bid&&m.sortie).sort((x,y)=>y.entree.localeCompare(x.entree)).slice(0,6);
   modal('🏠 '+b.nom,`<p class="meta" style="margin-top:-6px">${esc(b.type||'Bâtiment')} · ${fmt(areaM2(b.geo))} m² · ${ls.reduce((a,m)=>a+nbOf(m),0)} animaux</p>
-   <div class="day">${ls.map(mouvRow).join('')||'<div class="meta">Aucun lot dans ce bâtiment.</div>'}${hist.length?'<div class="meta" style="margin-top:8px">Historique</div>'+hist.map(mouvRow).join(''):''}</div>
-   <div class="acts"><button class="pri" id="bIn">Rentrer un lot</button><button id="bRen">Renommer</button><button class="warn" id="bDel">Supprimer le bâtiment</button></div>`);
-  $('#bIn').onclick=()=>placeLot({bat:b});$$('#mbox [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out));
+   <div class="day">${plannedMoves(m=>m.bat_id===bid||(openMouv(m.lot_id)||{}).bat_id===bid).map(pmRow).join('')}${ls.map(mouvRow).join('')||'<div class="meta">Aucun lot dans ce bâtiment.</div>'}${hist.length?'<div class="meta" style="margin-top:8px">Historique</div>'+hist.map(mouvRow).join(''):''}</div>
+   <div class="acts"><button class="pri" id="bIn">Rentrer un lot</button>${isMgr()?'<button id="bPlan">🚚 Planifier une entrée</button>':''}<button id="bRen">Renommer</button><button class="warn" id="bDel">Supprimer le bâtiment</button></div>`);
+  $('#bIn').onclick=()=>placeLot({bat:b});const bp=$('#bPlan');if(bp)bp.onclick=()=>placeLot({bat:b,plan:true});$$('#mbox [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out));bindPm('#mbox');
   $('#bRen').onclick=()=>modal('Bâtiment',`${fld('bN','Nom',b.nom)}<label class="fld"><span>Type</span><select id="bT"><option value="">—</option>${BAT_T.map(t=>`<option ${t===b.type?'selected':''}>${t}</option>`).join('')}</select></label>`,()=>{b.nom=$('#bN').value.trim()||b.nom;b.type=$('#bT').value;renderElev();refresh();db(sb.from('crop_batiments').update({nom:b.nom,type:b.type}).eq('id',b.id))});
   $('#bDel').onclick=()=>confirmBox(`Supprimer « ${b.nom} » ?`,()=>{delete BATS[b.id];Object.values(MOUV).forEach(m=>{if(m.bat_id===b.id)delete MOUV[m.id]});renderElev();refresh();db(sb.from('crop_batiments').delete().eq('id',b.id))},'Son historique d\'occupation sera effacé.')}
 function renderElevPage(){const el=$('#elevPage');if(!ELEV()){el.innerHTML=`${head('Élevage')}<div class="empty">Module élevage désactivé.<br>Activez-le dans l'onglet Équipe › Réglages.</div>`;return}
   const lots=Object.values(LOTS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));const act=Object.values(ANIM).filter(a=>!a.sorti);const sans=act.filter(a=>!a.lot_id||!LOTS[a.lot_id]);
-  const open=Object.values(MOUV).filter(m=>!m.sortie&&LOTS[m.lot_id]);const past=open.filter(m=>m.parcel_id).reduce((a,m)=>a+nbOf(m),0),bat=open.filter(m=>m.bat_id).reduce((a,m)=>a+nbOf(m),0);
-  const hist=Object.values(MOUV).filter(m=>LOTS[m.lot_id]).sort((a,b)=>(b.sortie||'9999').localeCompare(a.sortie||'9999')||b.entree.localeCompare(a.entree)).slice(0,15);
+  const open=Object.values(MOUV).filter(m=>!m.sortie&&!m.prevu&&LOTS[m.lot_id]);const past=open.filter(m=>m.parcel_id).reduce((a,m)=>a+nbOf(m),0),bat=open.filter(m=>m.bat_id).reduce((a,m)=>a+nbOf(m),0);
+  const hist=Object.values(MOUV).filter(m=>LOTS[m.lot_id]&&!m.prevu).sort((a,b)=>(b.sortie||'9999').localeCompare(a.sortie||'9999')||b.entree.localeCompare(a.entree)).slice(0,15);
   el.innerHTML=`${head('Élevage')}
    <div class="kpi"><div><b>${act.length}</b><span>animaux</span></div><div><b>${past}</b><span>au pâturage</span></div><div><b>${bat}</b><span>en bâtiment</span></div></div>
-   <div class="acts" style="margin:0 0 4px"><button class="pri" id="eLot">+ Nouveau lot</button><button id="eAn">+ Ajouter des animaux</button><button id="eBat">+ Dessiner un bâtiment</button></div>
+   <div class="acts" style="margin:0 0 4px"><button class="pri" id="eLot">+ Nouveau lot</button><button id="eAn">+ Ajouter des animaux</button><button id="eBat">+ Dessiner un bâtiment</button>${isMgr()?'<button id="ePlan">🚚 Planifier un déplacement</button>':''}</div>
+   ${plannedMoves().length?`<div class="sec">Déplacements prévus (${plannedMoves().length})</div><div class="day">${plannedMoves().map(pmRow).join('')}</div>`:''}
    <div class="sec">Lots (${lots.length})</div>
    ${lots.map(l=>{const m=openMouv(l.id),n=animsOf(l.id).length;return`<button class="row" data-lot="${l.id}"><span class="dot" style="background:${l.couleur}"></span><div style="flex:1"><div class="t">${ESP_ICO[l.espece]||''} ${esc(l.nom)} <span class="meta">· ${n} animaux</span></div><div class="d">${placeTxt(m)}</div></div><span class="okb" style="background:var(--ink)" data-mv="${l.id}">Déplacer</span></button>`}).join('')||'<div class="meta">Créez un lot pour regrouper vos animaux (ex. Génisses, Vaches allaitantes, Brebis).</div>'}
    ${sans.length?`<div class="sec">Animaux sans lot (${sans.length})</div><div class="day">${sans.slice(0,40).map(a=>`<div class="job" data-an="${a.id}"><div><div class="t" style="font-size:14.5px">${esc(a.boucle)}${a.nom?' · '+esc(a.nom):''}</div><div class="d">${esc(a.espece)}${a.sexe?' · '+esc(a.sexe):''} · ${age(a.naissance)}</div></div></div>`).join('')}</div>`:''}
    <div class="sec">Bâtiments (${Object.keys(BATS).length})</div>
    ${Object.values(BATS).map(b=>{const n=lotsAtBat(b.id).reduce((a,m)=>a+nbOf(m),0);return`<button class="row" data-bat="${b.id}"><span class="dot" style="background:#7a5a3a"></span><div style="flex:1"><div class="t">🏠 ${esc(b.nom)}</div><div class="d">${esc(b.type||'Bâtiment')} · ${fmt(areaM2(b.geo))} m² · ${n} animaux</div></div></button>`}).join('')||'<div class="meta">Dessinez vos bâtiments sur la carte pour y rentrer des lots.</div>'}
    <div class="sec">Mouvements récents</div><div class="day">${hist.map(mouvRow).join('')||'<div class="meta">Aucun mouvement pour l\'instant.</div>'}</div>`;
-  $('#eLot').onclick=()=>lotForm();$('#eAn').onclick=()=>bulkAnim(null);$('#eBat').onclick=startDrawBat;
+  $('#eLot').onclick=()=>lotForm();const ep=$('#ePlan');if(ep)ep.onclick=()=>placeLot({plan:true});bindPm('#elevPage');$('#eAn').onclick=()=>bulkAnim(null);$('#eBat').onclick=startDrawBat;
   $$('#elevPage [data-lot]').forEach(b=>b.onclick=()=>lotModal(b.dataset.lot));$$('#elevPage [data-mv]').forEach(b=>b.onclick=e=>{e.stopPropagation();placeLot({lot:LOTS[b.dataset.mv]})});
   $$('#elevPage [data-bat]').forEach(b=>b.onclick=()=>{const x=BATS[b.dataset.bat];show('map');if(x&&x.geo)map.fitBounds(L.geoJSON(x.geo).getBounds(),{maxZoom:19});setTimeout(()=>batModal(b.dataset.bat),350)});
   $$('#elevPage [data-an]').forEach(b=>b.onclick=()=>animForm(b.dataset.an));$$('#elevPage [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out))}
@@ -914,12 +936,13 @@ function renderPlan(){const all=Object.values(IVS).filter(i=>PARCELS[i.parcel_id
    <div class="week"><button id="wP" aria-label="Semaine précédente">‹</button><b>Semaine du ${new Date(days[0]+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}</b><button id="wN" aria-label="Semaine suivante">›</button></div>
    ${days.map(dd=>{const js=inW.filter(i=>i.date===dd).sort(sortIv);return`<div class="day ${dd===TODAY?'today':''}"><h4>${dLong(dd)}<span>${js.length?fmt(js.reduce((a,i)=>a+(+PARCELS[i.parcel_id].surface||0),0),1)+' ha':''}</span></h4>${js.map(i=>ivRow(i,true)).join('')||'<div class="meta">—</div>'}</div>`}).join('')}
    ${late.length?`<div class="sec">En retard (${late.length})</div><div class="day">${late.sort(sortIv).map(i=>ivRow(i,true)).join('')}</div>`:''}
+   ${ELEV()&&plannedMoves().length?`<div class="sec">Déplacements d'animaux prévus (${plannedMoves().length})</div><div class="day">${plannedMoves().map(pmRow).join('')}</div>`:''}
    <div class="sec">À planifier, sans date (${nodate.length})</div><div class="day">${nodate.map(i=>ivRow(i,true)).join('')||'<div class="meta">Rien en attente.</div>'}</div>
    <div class="sec">Dernières faites</div><div class="day">${recent.map(i=>ivRow(i,true)).join('')||'<div class="meta">Aucune pour l\'instant.</div>'}</div>
    ${activityHTML()}`;
   $('#wP').onclick=()=>{wkOff--;renderPlan()};$('#wN').onclick=()=>{wkOff++;renderPlan()};
   $('#goSel').onclick=()=>{show('map');setSel(true);$('#fitBtn').click()};
-  bindRows('#planPage')}
+  bindRows('#planPage');bindPm('#planPage')}
 function renderMine(){const all=Object.values(IVS).filter(i=>PARCELS[i.parcel_id]);
   const mine=all.filter(i=>i.status==='prevue'&&(i.team||[]).includes(ME.id)).sort(sortIv);const today=mine.filter(i=>i.date&&i.date<=TODAY),next=mine.filter(i=>!(i.date&&i.date<=TODAY));
   const done=all.filter(i=>i.status==='faite'&&i.done_by===ME.id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,20);
@@ -927,6 +950,7 @@ function renderMine(){const all=Object.values(IVS).filter(i=>PARCELS[i.parcel_id
    <div class="kpi"><div><b>${today.length}</b><span>aujourd'hui / retard</span></div><div><b>${next.length}</b><span>à venir</span></div><div><b>${done.length}</b><span>faites</span></div></div>
    <div class="big" style="margin-bottom:6px"><button class="pri" id="mAdd">+ Saisir une intervention</button></div>
    <p class="note" style="margin:0 0 6px">Ou touchez une parcelle sur la carte.</p>
+   ${ELEV()&&plannedMoves(m=>(m.team||[]).includes(ME.id)).length?`<div class="sec">Déplacements d'animaux à faire</div><div class="day">${plannedMoves(m=>(m.team||[]).includes(ME.id)).map(pmRow).join('')}</div>`:''}
    <div class="sec">Aujourd'hui</div><div class="day">${today.map(i=>ivRow(i,true)).join('')||'<div class="meta">Rien de prévu aujourd\'hui.</div>'}</div>
    <div class="sec">À venir</div><div class="day">${next.map(i=>ivRow(i,true)).join('')||'<div class="meta">—</div>'}</div>
    <div class="sec">Faites par moi</div><div class="day">${done.map(i=>ivRow(i,true)).join('')||'<div class="meta">—</div>'}</div>
@@ -934,7 +958,7 @@ function renderMine(){const all=Object.values(IVS).filter(i=>PARCELS[i.parcel_id
   $('#mAdd').onclick=()=>{const ps=Object.values(PARCELS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr',{numeric:true}));if(!ps.length)return toast('Aucune parcelle pour l\'instant');
     modal('Sur quelle parcelle ?',ps.map(p=>`<button class="row" data-pp="${p.id}"><div><div class="t">${esc(p.nom)}</div><div class="d">${fmt(p.surface,2)} ha · ${esc(cultOf(p)||'—')}${gpsPos&&feats.get(KEY(p))?' · '+distTo(KEY(p)):''}</div></div></button>`).join(''));
     $$('#mbox [data-pp]').forEach(b=>b.onclick=()=>{$('#modal').classList.remove('on');setTimeout(()=>newIv([PARCELS[b.dataset.pp]]),60)})};
-  bindRows('#planPage')}
+  bindRows('#planPage');bindPm('#planPage')}
 function activityHTML(){const ev=EVENTS.slice(0,15);if(!ev.length)return'';
   return`<div class="sec">Activité récente</div><div class="day">${ev.map(e=>`<div class="job" style="cursor:default"><span class="av" style="background:${(MEMBERS.find(m=>m.user_id===e.actor)||{}).color||'#5a5a52'}">${esc(ini(MEMBERS.find(m=>m.user_id===e.actor)||{prenom:'?'}))}</span><div><div class="t" style="font-weight:500;font-size:14px">${esc(nameOf(e.actor))} ${esc(e.text)}</div><div class="d">${new Date(e.created_at).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div></div>`).join('')}</div>`}
 
