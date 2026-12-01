@@ -975,10 +975,10 @@ function renderBilan(){const ps=Object.values(PARCELS).sort((a,b)=>a.nom.localeC
    ${rows.map(r=>`<tr data-go="${esc(KEY(r.p))}"><td>${esc(r.p.nom)}</td><td>${esc(r.c||'—')}</td><td>${fmt(r.p.surface,2)}</td><td>${fmt(r.b.u.N)}</td><td>${fmt(r.b.u.P)}</td><td>${fmt(r.b.u.K)}</td><td>${r.b.phyto}</td><td>${r.b.rdt!=null?fmt(r.b.rdt,1)+' '+esc(r.b.rdtU):'—'}</td><td>${r.b.bottes?fmt(r.b.bottes):'—'}</td><td>${r.b.cost?fmt(r.b.cost):'—'}</td></tr>`).join('')}
    </tbody></table></div>
    <div class="sec">Exports</div>
-   <div class="acts" style="margin-top:0"><button id="xReg">Registre des interventions (CSV)</button><button id="xPhy">Registre phyto (CSV)</button><button id="xBil">Bilan par parcelle (CSV)</button></div>
+   <div class="acts" style="margin-top:0"><button id="xReg">Registre des interventions (CSV)</button><button id="xPdf" class="pri">Registre phyto (PDF)</button><button id="xPhy">Registre phyto (CSV)</button><button id="xBil">Bilan par parcelle (CSV)</button></div>
    <p class="note">Les fichiers CSV s'ouvrent dans Excel, Numbers ou Google Sheets.</p>`;
   bindCamp();$$('#bilanPage [data-go]').forEach(b=>b.onclick=()=>goParcel(b.dataset.go));
-  $('#xReg').onclick=()=>exportIv(false);$('#xPhy').onclick=()=>exportIv(true);
+  $('#xReg').onclick=()=>exportIv(false);$('#xPhy').onclick=()=>exportIv(true);$('#xPdf').onclick=phytoPDF;
   $('#xBil').onclick=()=>csv(`bilan-${campL(CAMP)}.csv`,[['Parcelle','Culture','Variété','Surface ha','N u/ha','P2O5 u/ha','K2O u/ha','Chaux t/ha','Nb phyto','Irrigation mm','Rendement','Unité','Coût €/ha']].concat(rows.map(r=>[r.p.nom,r.c,campOf(r.p).var||'',r.p.surface,r.b.u.N.toFixed(1),r.b.u.P.toFixed(1),r.b.u.K.toFixed(1),r.b.chaux,r.b.phyto,r.b.irr,r.b.rdt??'',r.b.rdt!=null?r.b.rdtU:'',r.b.cost||''])))}
 function exportIv(phyto){const list=Object.values(IVS).filter(i=>i.campagne===CAMP&&PARCELS[i.parcel_id]&&(!phyto||i.type==='phyto')).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   if(phyto){const out=[['Date','Parcelle','Surface ha','Culture','Type','Produit','N° AMM','Dose','Unité','Quantité totale','Cible','Stade','Bouillie L/ha','Vent km/h','T °C','Hygro %','DRE h','DAR j','Opérateur','Statut']];
@@ -987,6 +987,33 @@ function exportIv(phyto){const list=Object.values(IVS).filter(i=>i.campagne===CA
   const out=[['Date','Statut','Parcelle','Surface ha','Culture','Intervention','Détail','N u/ha','P2O5 u/ha','K2O u/ha','Coût €/ha','Matériel','Fait par','Note']];
   list.forEach(i=>{const p=PARCELS[i.parcel_id],u=units(i)||{};out.push([i.date||'',i.status==='faite'?'Faite':'Prévue',p.nom,p.surface,cultOf(p,i.campagne),ivTitle(i),summary(i),u.N?u.N.toFixed(1):'',u.P?u.P.toFixed(1):'',u.K?u.K.toFixed(1):'',(i.data||{}).cout??'',(i.data||{}).mat||'',i.done_by?nameOf(i.done_by):'',i.note||''])});
   csv(`registre-interventions-${campL(CAMP)}.csv`,out)}
+function phytoPDF(){const list=Object.values(IVS).filter(i=>i.campagne===CAMP&&i.type==='phyto'&&i.status==='faite'&&PARCELS[i.parcel_id]).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||PARCELS[a.parcel_id].nom.localeCompare(PARCELS[b.parcel_id].nom,'fr',{numeric:true}));
+  if(!list.length)return toast('Aucun traitement phyto fait sur la campagne '+campL(CAMP));
+  const e=s=>esc(s==null?'':s),dFR=d=>d?new Date(d+'T12:00').toLocaleDateString('fr-FR'):'';let rows='',n=0;
+  list.forEach(i=>{const p=PARCELS[i.parcel_id],d=i.data||{};const ps=(d.prods&&d.prods.length?d.prods:[{}]);const met=[d.vent!=null?d.vent+' km/h':'',d.temp!=null?d.temp+' °C':'',d.hygro!=null?d.hygro+' %':''].filter(Boolean).join(' · ');n++;
+    ps.forEach((pr,k)=>{rows+=`<tr${k===0?' class="first"':''}>${k===0?`<td rowspan="${ps.length}">${n}</td><td rowspan="${ps.length}">${dFR(i.date)}</td><td rowspan="${ps.length}"><b>${e(p.nom)}</b>${p.rpg_id&&!/^p:/.test(p.rpg_id)?'<br><small>RPG '+e(p.rpg_id)+'</small>':''}</td><td rowspan="${ps.length}">${e(cultOf(p,i.campagne)||'—')}</td><td rowspan="${ps.length}" class="n">${fmt(p.surface,2)}</td>`:''}
+      <td><b>${e(pr.nom||'—')}</b></td><td>${e(pr.amm||'')}</td><td class="n">${pr.dose!=null?fmt(pr.dose,2)+' '+e(pr.unite||'L/ha'):''}</td><td class="n">${pr.dose!=null?fmt(pr.dose*(+p.surface||0),2)+' '+e((pr.unite||'L/ha').replace('/ha','')):''}</td>
+      ${k===0?`<td rowspan="${ps.length}">${e(d.cible||'')}${d.visee?'<br><small>'+e(d.visee)+'</small>':''}</td><td rowspan="${ps.length}">${e(d.stade||'')}</td><td rowspan="${ps.length}" class="n">${d.bouillie!=null?fmt(d.bouillie)+' L/ha':''}</td><td rowspan="${ps.length}"><small>${e(met)}</small></td><td rowspan="${ps.length}" class="n"><small>${d.dre!=null?'DRE '+e(d.dre)+' h':''}${d.dar!=null?'<br>DAR '+e(d.dar)+' j':''}${d.znt!=null?'<br>ZNT '+e(d.znt)+' m':''}</small></td><td rowspan="${ps.length}">${e(nameOf(i.done_by||i.created_by))}${d.mat?'<br><small>'+e(d.mat)+'</small>':''}</td>`:''}</tr>`})});
+  const tot={};list.forEach(i=>{const p=PARCELS[i.parcel_id];(i.data&&i.data.prods||[]).forEach(pr=>{if(!pr.nom||pr.dose==null)return;const k=pr.nom+'|'+(pr.unite||'L/ha');tot[k]=(tot[k]||0)+pr.dose*(+p.surface||0)})});
+  const html=`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Registre phytosanitaire ${e(CO.name)} ${campL(CAMP)}</title><style>
+  @page{size:A4 landscape;margin:12mm}body{font:11px -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#151515;margin:16px}
+  h1{font-size:18px;margin:0 0 2px}.sub{color:#555;margin-bottom:12px}.hd{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #151515;padding-bottom:8px;margin-bottom:10px}
+  table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 5px;vertical-align:top;text-align:left}th{background:#f0efea;font-size:10px}
+  td.n{text-align:right;white-space:nowrap}tr.first td{border-top:1.5px solid #666}small{color:#555}
+  .tot{margin-top:14px;width:auto}.sig{display:flex;gap:40px;margin-top:22px}.sig div{flex:1;border-top:1px solid #999;padding-top:4px;color:#555}
+  .bar{position:sticky;top:0;background:#fff;padding:8px 0 10px;display:flex;gap:8px}.bar button{font:600 14px sans-serif;padding:10px 16px;border-radius:10px;border:0;background:#151515;color:#fff}
+  @media print{.bar{display:none}body{margin:0}}</style></head><body>
+  <div class="bar"><button onclick="print()">Enregistrer en PDF / Imprimer</button><button onclick="close()" style="background:#e8e7e2;color:#151515">Fermer</button></div>
+  <div class="hd"><div><h1>Registre des traitements phytosanitaires</h1><div class="sub">Campagne ${campL(CAMP)} · ${list.length} traitement${list.length>1?'s':''}</div></div>
+  <div style="text-align:right"><b>${e(CO.name)}</b><br>Édité le ${new Date().toLocaleDateString('fr-FR')} · CropWork Pro</div></div>
+  <table><thead><tr><th>N°</th><th>Date</th><th>Parcelle</th><th>Culture</th><th>Surface traitée (ha)</th><th>Produit commercial</th><th>N° AMM</th><th>Dose</th><th>Quantité totale</th><th>Cible</th><th>Stade</th><th>Bouillie</th><th>Conditions</th><th>Délais</th><th>Applicateur</th></tr></thead><tbody>${rows}</tbody></table>
+  <h3 style="margin:16px 0 4px;font-size:13px">Quantités totales par produit</h3>
+  <table class="tot"><thead><tr><th>Produit</th><th>Quantité utilisée</th></tr></thead><tbody>${Object.entries(tot).sort().map(([k,v])=>{const [nm,u]=k.split('|');return`<tr><td>${e(nm)}</td><td class="n">${fmt(v,2)} ${e(u.replace('/ha',''))}</td></tr>`}).join('')}</tbody></table>
+  <div class="sig"><div>Nom et signature de l'exploitant</div><div>Date</div></div>
+  <p style="color:#777;margin-top:14px">Document généré à partir des saisies de l'équipe dans CropWork Pro. À vérifier par l'exploitant avant présentation lors d'un contrôle.</p>
+  <script>setTimeout(()=>{try{print()}catch(e){}},500)<\/script></body></html>`;
+  const w=window.open('','_blank');if(!w){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=`registre-phyto-${campL(CAMP)}.html`;document.body.appendChild(a);a.click();a.remove();return toast('Fichier téléchargé : ouvre-le puis Imprimer › Enregistrer en PDF')}
+  w.document.open();w.document.write(html);w.document.close()}
 function csv(name,rows){const s='﻿'+rows.map(r=>r.map(v=>{v=v==null?'':String(v);if(typeof v==='string'&&/^-?\d+\.\d+$/.test(v))v=v.replace('.',',');return/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Fichier téléchargé')}
 function goParcel(key){show('map');const f=feats.get(key);if(f)map.fitBounds(L.geoJSON(f.geo).getBounds(),{maxZoom:16});setTimeout(()=>openSheet(key),300)}
