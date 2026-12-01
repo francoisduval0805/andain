@@ -303,6 +303,13 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 #v-bilan .page{max-width:900px}
 .okb{flex:none;background:#2e7d32;color:#fff;font-weight:700;font-size:13px;border-radius:9px;padding:8px 10px;margin-left:2px}
 .ivrow[role=button]{cursor:pointer}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+.row .t{font-weight:600}.row .d{font-size:12.5px;color:var(--mute);margin-top:2px}
+.elb{display:flex;gap:3px;white-space:nowrap}.elb span{color:#fff;font-size:12px;font-weight:700;padding:3px 7px;border-radius:99px;box-shadow:0 1px 4px #0006;border:1.5px solid #fff}
+.sw{width:50px;height:30px;border-radius:99px;background:#d6d5cf;position:relative;flex:none;transition:.2s}.sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:.2s}
+.sw.on{background:#2e7d32}.sw.on i{left:23px}
+#elevPage .row{cursor:pointer}#elevPage .job[data-an]{cursor:pointer}
+.tbl tr[data-an]{cursor:pointer}
 @media (max-width:899px){.tabs{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}}
 </style>
 </head>
@@ -341,6 +348,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
   </section>
 
   <section class="view" id="v-plan"><div class="page" id="planPage"></div></section>
+  <section class="view" id="v-elev"><div class="page" id="elevPage"></div></section>
   <section class="view" id="v-bilan"><div class="page" id="bilanPage"></div></section>
   <section class="view" id="v-team"><div class="page" id="teamPage"></div></section>
 
@@ -484,6 +492,7 @@ $('#namesBtn').onclick=()=>{showNames=!showNames;ls.set('cw-names',showNames?'1'
 applyNames();
 const vec=L.layerGroup().addTo(map),tasLayer=L.layerGroup().addTo(map);
 const feats=new Map();let curId=null,selMode=false;const sel=new Set();let placeTas=null;
+const batLayer=L.layerGroup().addTo(map),elevLayer=L.layerGroup().addTo(map);
 
 const rec=key=>{const id=PK.get(key);return id?PARCELS[id]:null};
 const campOf=(p,c=CAMP)=>(p&&p.camp&&p.camp[c])||{};
@@ -500,7 +509,7 @@ function setLabel(id){const f=feats.get(id);if(!f)return;const p=rec(id);f.layer
 const relabel=()=>feats.forEach((f,id)=>setLabel(id));
 function addFeature(id,geo,props){if(feats.has(id))return;
   const layer=L.geoJSON({type:'Feature',geometry:geo,properties:{}},{style:()=>styleFor(id)});
-  layer.on('click',e=>{L.DomEvent.stop(e);if(placeTas)return askTas(e.latlng);if(selMode&&isMgr())return toggleSel(id);openSheet(id)});
+  layer.on('click',e=>{L.DomEvent.stop(e);if(drawBat)return addPt(e.latlng);if(placeTas)return askTas(e.latlng);if(selMode&&isMgr())return toggleSel(id);openSheet(id)});
   feats.set(id,{layer,geo,props:props||{}});layer.addTo(vec);setLabel(id)}
 function swapIfNeeded(fc){const c=map.getCenter();const f0=fc.features[0];if(!f0)return;let p=f0.geometry.coordinates;while(typeof p[0]!=='number')p=p[0];
   if(Math.abs(p[0]-c.lat)<1&&Math.abs(p[1]-c.lng)<1&&Math.abs(p[0]-c.lng)>1){const sw=a=>typeof a[0]==='number'?[a[1],a[0]]:a.map(sw);fc.features.forEach(f=>f.geometry.coordinates=sw(f.geometry.coordinates))}}
@@ -511,9 +520,9 @@ async function loadRPG(){if(!isMgr())return;
   try{const r=await fetch(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=RPG.LATEST:parcelles_graphiques&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326&COUNT=1500&BBOX=${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()},urn:ogc:def:crs:EPSG::4326`);
     if(r.ok){const j=await r.json();if(j.features){swapIfNeeded(j);j.features.forEach(f=>{const pr=f.properties||{};addFeature(String(pr.id_parcel??f.id),f.geometry,pr)});ok=true}}}catch(e){}
   loading=false;if(!ok){lastKey='';hint('Parcelles non chargées : vérifiez la connexion');return}hint()}
-function hint(t){const h=$('#hint');if(placeTas)t='Touchez la carte à l\'endroit du tas';h.style.display=t?'block':'none';h.textContent=t||''}
+function hint(t){const h=$('#hint');if(placeTas)t='Touchez la carte à l\'endroit du tas';if(drawBat)t='Touchez chaque coin du bâtiment, puis Terminer';h.style.display=t?'block':'none';h.textContent=t||''}
 map.on('moveend',()=>{clearTimeout(loadRPG.t);loadRPG.t=setTimeout(loadRPG,250)});
-map.on('click',e=>{if(placeTas)return askTas(e.latlng);if(!selMode)closeSheet()});
+map.on('click',e=>{if(drawBat)return addPt(e.latlng);if(placeTas)return askTas(e.latlng);if(!selMode)closeSheet()});
 const surfOf=id=>{const p=rec(id);if(p)return+p.surface||0;const f=feats.get(id);return f?+f.props.surf_parc||0:0};
 $('#fitBtn').onclick=()=>{const g=L.featureGroup();feats.forEach((f,id)=>{if(rec(id))g.addLayer(L.geoJSON(f.geo))});if(g.getLayers().length)map.fitBounds(g.getBounds().pad(.2),{maxZoom:17});else toast('Aucune parcelle pour l\'instant')};
 
@@ -672,11 +681,12 @@ function renderSheet(){if(!curId)return;const key=curId,p=rec(key),f=feats.get(k
      return`<div class="sec">Bottes et tas (${ts.length} tas · ${fmt(ts.reduce((a,t)=>a+t.n,0))} bottes${bt?' · '+fmt(bt)+' déclarées':''})</div>
      <div class="box" style="padding:4px 14px">${ts.map(t=>`<div class="tasrow"><span style="width:26px">${svgS(tasIco(t.produit),26,22)}</span><div>${t.note?esc(t.note):esc(t.produit)}<div class="meta">posé par ${esc(nameOf(t.created_by))}</div></div><span class="c">${fmt(t.n)} bottes</span><button data-t="${t.id}">${isMgr()||t.created_by===ME.id?'Modifier':'Voir'}</button></div>`).join('')||'<div class="meta" style="padding:10px 0">Aucun tas posé.</div>'}</div>
      <div class="acts" style="margin-bottom:6px"><button id="pTas">+ Poser un tas sur la carte</button></div>`})()}
+   ${elevSheetHTML(p)}
    ${mgr?`<label class="fld" style="margin-top:14px"><span>Notes sur la parcelle</span><textarea id="pNote" placeholder="Accès, particularités, analyses de sol…">${esc(p.note||'')}</textarea></label>`:p.note?`<div class="sec">Notes</div><div class="box">${esc(p.note)}</div>`:''}
    <div class="acts"><a class="btn alt" style="height:auto;padding:8px 12px;font-size:14px;border-radius:10px;text-decoration:none" href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a>${mgr?'<button id="pHist">Historique toutes campagnes</button><button class="warn" id="pDel">Retirer la parcelle</button>':''}</div>`;
   $('#cPrev').onclick=()=>setCAMP(CAMP-1);$('#cNext').onclick=()=>setCAMP(CAMP+1);
   $('#pAdd').onclick=()=>newIv([p]);
-  bindRows('#shBody');const pt=$('#pTas');if(pt)pt.onclick=()=>startTas(p);$$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(b.dataset.t));
+  bindRows('#shBody');bindElevSheet(p);const pt=$('#pTas');if(pt)pt.onclick=()=>startTas(p);$$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(b.dataset.t));
   if(mgr){$('#pCult').onchange=e=>setCamp(p,CAMP,{cult:e.target.value||undefined});$('#pVar').onchange=e=>setCamp(p,CAMP,{var:e.target.value.trim()||undefined});
     $('#pNote').onchange=e=>updP(p,{note:e.target.value});
     $('#pHist').onclick=()=>histModal(p);
@@ -727,6 +737,152 @@ function quickDone(id){const iv=IVS[id];if(!iv)return;const p=PARCELS[iv.parcel_
     logEvent(p,'done',`a terminé : ${ivTitle(iv)} sur ${p.nom}${summary(iv)?' ('+summary(iv)+')':''}`);toast(isMgr()?'Tâche terminée':'Tâche terminée, le patron est prévenu')},'✓ C\'est fait');
   if(four)bindChips('qPr');$('#qEdit').onclick=()=>{$('#modal').classList.remove('on');setTimeout(()=>ivForm({iv}),60)}}
 
+/* ================= élevage ================= */
+const ELEV=()=>!!(CO&&CO.opts&&CO.opts.elevage);
+const ESPECES=['Bovin','Ovin','Caprin','Équin','Porcin','Volaille','Autre'];
+const BAT_T=['Stabulation libre','Stabulation entravée','Aire paillée','Logettes','Bergerie','Chèvrerie','Nurserie','Hangar','Autre'];
+const LOTCOL=['#8c4a2f','#2f6f8c','#6b4f8c','#4f7a5a','#a8842e','#9a4a3f','#2f7f86','#5a5a52'];
+const ESP_ICO={Bovin:'🐄',Ovin:'🐑',Caprin:'🐐','Équin':'🐎',Porcin:'🐖',Volaille:'🐓',Autre:'🐾'};
+const animsOf=lid=>Object.values(ANIM).filter(a=>a.lot_id===lid&&!a.sorti);
+const openMouv=lid=>Object.values(MOUV).filter(m=>m.lot_id===lid&&!m.sortie).sort((a,b)=>(b.entree||'').localeCompare(a.entree||''))[0];
+const lotsAtParcel=pid=>Object.values(MOUV).filter(m=>m.parcel_id===pid&&!m.sortie&&LOTS[m.lot_id]);
+const lotsAtBat=bid=>Object.values(MOUV).filter(m=>m.bat_id===bid&&!m.sortie&&LOTS[m.lot_id]);
+const days=d=>Math.max(0,Math.round((new Date(TODAY+'T12:00')-new Date(d+'T12:00'))/864e5));
+const nbOf=m=>m.nb!=null?m.nb:animsOf(m.lot_id).length;
+function age(d){if(!d)return'—';const a=new Date(d+'T12:00'),n=new Date(TODAY+'T12:00');let mo=(n.getFullYear()-a.getFullYear())*12+n.getMonth()-a.getMonth();if(n.getDate()<a.getDate())mo--;
+  if(mo<1)return days(d)+' j';if(mo<24)return mo+' mois';const y=Math.floor(mo/12),r=mo%12;return y+' an'+(y>1?'s':'')+(r?' '+r+' m':'')}
+function placeTxt(m){if(!m)return'Pas placé';const p=m.parcel_id&&PARCELS[m.parcel_id],b=m.bat_id&&BATS[m.bat_id];
+  return`${p?'Au pâturage · '+esc(p.nom):b?'En bâtiment · '+esc(b.nom):'?'} depuis le ${dMini(m.entree)} (${days(m.entree)} j)`}
+function areaM2(geo){try{const r=geo.coordinates[0];let s=0;const R=6378137,rad=Math.PI/180;for(let i=0;i<r.length-1;i++){const [x1,y1]=r[i],[x2,y2]=r[i+1];s+=(x2-x1)*rad*(2+Math.sin(y1*rad)+Math.sin(y2*rad))}return Math.abs(s*R*R/2)}catch(e){return 0}}
+async function loadElev(){LOTS={};ANIM={};BATS={};MOUV={};if(!ELEV())return;const c=CO.id;
+  const [l,a,b,m]=await Promise.all([sb.from('crop_lots').select('*').eq('company_id',c),sb.from('crop_animaux').select('*').eq('company_id',c),sb.from('crop_batiments').select('*').eq('company_id',c),sb.from('crop_mouv').select('*').eq('company_id',c).order('entree',{ascending:false}).limit(2000)]);
+  (l.data||[]).forEach(r=>LOTS[r.id]=r);(a.data||[]).forEach(r=>ANIM[r.id]=r);(b.data||[]).forEach(r=>BATS[r.id]=r);(m.data||[]).forEach(r=>MOUV[r.id]=r)}
+function renderElev(){batLayer.clearLayers();elevLayer.clearLayers();if(!ELEV())return;
+  Object.values(BATS).forEach(b=>{if(!b.geo)return;const ls=lotsAtBat(b.id),n=ls.reduce((a,m)=>a+nbOf(m),0);
+    const lay=L.geoJSON({type:'Feature',geometry:b.geo},{style:{color:'#3b2a1a',weight:2.5,fillColor:'#7a5a3a',fillOpacity:.55}}).addTo(batLayer);
+    lay.bindTooltip(`🏠 ${esc(b.nom)}${n?' · '+n+' animaux':''}`,{permanent:true,direction:'center',className:'lbl'});
+    lay.on('click',e=>{L.DomEvent.stop(e);if(drawBat)return addPt(e.latlng);batModal(b.id)})});
+  const byP={};Object.values(MOUV).filter(m=>!m.sortie&&m.parcel_id&&LOTS[m.lot_id]&&PARCELS[m.parcel_id]).forEach(m=>(byP[m.parcel_id]=byP[m.parcel_id]||[]).push(m));
+  Object.entries(byP).forEach(([pid,ms])=>{const p=PARCELS[pid];if(!p.geo)return;const c=centerOf(p.geo);
+    const html=ms.map(m=>{const l=LOTS[m.lot_id];return`<span style="background:${l.couleur||'#8c4a2f'}">${ESP_ICO[l.espece]||'🐾'} ${nbOf(m)}</span>`}).join('');
+    L.marker(c,{icon:L.divIcon({className:'',html:`<div class="elb">${html}</div>`,iconSize:[10,10],iconAnchor:[-14,26]}),interactive:false}).addTo(elevLayer)})}
+/* dessin d'un bâtiment */
+let drawBat=null;
+function startDrawBat(){if(!$('#v-map').classList.contains('on'))show('map');closeSheet();setSel(false);drawBat={pts:[],lay:L.layerGroup().addTo(map)};if(map.getZoom()<16)toast('Zoomez sur le bâtiment');hint();drawBar()}
+function addPt(ll){drawBat.pts.push(ll);drawBat.lay.clearLayers();
+  drawBat.pts.forEach(p=>L.circleMarker(p,{radius:6,color:'#fff',weight:2,fillColor:'#7a5a3a',fillOpacity:1}).addTo(drawBat.lay));
+  if(drawBat.pts.length>1)L.polygon(drawBat.pts,{color:'#fff',weight:2,dashArray:'5 4',fillColor:'#7a5a3a',fillOpacity:.4}).addTo(drawBat.lay);drawBar()}
+function drawBar(){const b=$('#selbar');if(!drawBat){b.classList.remove('on');return}b.classList.add('on');
+  b.innerHTML=`<div class="lab">${drawBat.pts.length?drawBat.pts.length+' coin'+(drawBat.pts.length>1?'s':'')+' · touchez le coin suivant':'Touchez chaque coin du bâtiment'}</div><button class="w" id="dOk">Terminer</button><button id="dUndo">Effacer le point</button><button id="dX">Annuler</button>`;
+  $('#dUndo').onclick=()=>{drawBat.pts.pop();const p=drawBat.pts.slice();drawBat.pts=[];drawBat.lay.clearLayers();if(p.length)p.forEach(addPt);else drawBar()};
+  $('#dX').onclick=stopDraw;
+  $('#dOk').onclick=()=>{if(drawBat.pts.length<3)return toast('Il faut au moins 3 coins');const ring=drawBat.pts.map(p=>[+p.lng.toFixed(7),+p.lat.toFixed(7)]);ring.push(ring[0]);const geo={type:'Polygon',coordinates:[ring]};
+    modal('Nouveau bâtiment',`${fld('bN','Nom','','text','placeholder="ex. Stabulation des vaches" autofocus')}<label class="fld"><span>Type</span><select id="bT"><option value="">—</option>${BAT_T.map(t=>`<option>${t}</option>`).join('')}</select></label><p class="meta">Surface dessinée : ${fmt(areaM2(geo))} m²</p>`,async()=>{
+      const nom=$('#bN').value.trim();if(!nom){toast('Donnez un nom');return false}
+      const {data,error}=await sb.from('crop_batiments').insert({company_id:CO.id,nom,type:$('#bT').value,geo}).select().single();if(error){toast('Erreur : '+error.message);return false}
+      BATS[data.id]=data;stopDraw();renderElev();refresh();toast('Bâtiment enregistré')},'Enregistrer')}}
+function stopDraw(){if(drawBat){map.removeLayer(drawBat.lay);drawBat=null}hint();$('#selbar').classList.remove('on')}
+/* placer / sortir un lot */
+function placeLot(o){const lots=Object.values(LOTS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));if(!lots.length)return toast('Créez d\'abord un lot dans l\'onglet Élevage');
+  const targets=[...Object.values(PARCELS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr',{numeric:true})).map(p=>['p:'+p.id,'🌿 '+p.nom+(/Prairie|Luzerne|Méteil|Couvert/.test(cultOf(p))?' · '+cultOf(p):'')]),...Object.values(BATS).map(b=>['b:'+b.id,'🏠 '+b.nom])];
+  const cur=o.parcel?'p:'+o.parcel.id:o.bat?'b:'+o.bat.id:'';const l0=o.lot||lots[0];
+  modal(o.parcel?'Mettre un lot au pâturage':o.bat?'Rentrer un lot':'Déplacer le lot',`<label class="fld"><span>Lot</span><select id="mL">${lots.map(l=>`<option value="${l.id}" ${l.id===l0.id?'selected':''}>${esc(l.nom)} · ${animsOf(l.id).length} animaux</option>`).join('')}</select></label>
+   <label class="fld"><span>Où ?</span><select id="mW">${targets.map(([k,v])=>`<option value="${k}" ${k===cur?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+   <div class="two">${fld('mD','Date d\'entrée',TODAY,'date')}${fld('mN','Nombre d\'animaux',animsOf(l0.id).length||'','number','inputmode="numeric"')}</div>
+   ${fld('mNote','Note','','text','placeholder="ex. fil avant, abreuvoir à remplir"')}
+   <p class="note" id="mInfo"></p>`,async()=>{const lid=$('#mL').value,w=$('#mW').value,entree=$('#mD').value||TODAY,nb=parseInt($('#mN').value,10);if(!w){toast('Choisissez où');return false}
+    const old=openMouv(lid);if(old){old.sortie=entree;await sb.from('crop_mouv').update({sortie:entree}).eq('id',old.id)}
+    const row={company_id:CO.id,lot_id:lid,entree,nb:isNaN(nb)?null:nb,note:$('#mNote').value.trim(),parcel_id:w[0]==='p'?w.slice(2):null,bat_id:w[0]==='b'?w.slice(2):null};
+    const {data,error}=await sb.from('crop_mouv').insert(row).select().single();if(error){toast('Erreur : '+error.message);return false}
+    MOUV[data.id]=data;renderElev();refresh();if(curId)renderSheet();const l=LOTS[lid];const where=row.parcel_id?'au pâturage sur '+PARCELS[row.parcel_id].nom:'dans '+BATS[row.bat_id].nom;
+    logEvent(row.parcel_id?PARCELS[row.parcel_id]:null,'elev',`a mis le lot ${l.nom} (${nbOf(data)} animaux) ${where} le ${dShort(entree)}`);toast('Lot placé')},'Valider');
+  const info=()=>{const m=openMouv($('#mL').value);$('#mInfo').innerHTML=m?'Actuellement : '+placeTxt(m)+'. Il en sortira à la date d\'entrée choisie.':'';$('#mN').value=animsOf($('#mL').value).length||''};$('#mL').onchange=info;info()}
+function sortirLot(mid){const m=MOUV[mid];if(!m)return;const l=LOTS[m.lot_id];
+  modal('Sortir le lot '+(l?l.nom:''),`<p class="meta" style="margin-top:-6px">${placeTxt(m)}</p>${fld('sD','Date de sortie',TODAY,'date')}`,async()=>{const s=$('#sD').value||TODAY;m.sortie=s;
+    const {error}=await sb.from('crop_mouv').update({sortie:s}).eq('id',mid);if(error){toast('Erreur : '+error.message);return false}renderElev();refresh();if(curId)renderSheet();
+    logEvent(m.parcel_id?PARCELS[m.parcel_id]:null,'elev',`a sorti le lot ${l?l.nom:''} ${m.parcel_id&&PARCELS[m.parcel_id]?'de '+PARCELS[m.parcel_id].nom:m.bat_id&&BATS[m.bat_id]?'de '+BATS[m.bat_id].nom:''} le ${dShort(s)} (${days(m.entree)-days(s)} j)`);toast('Lot sorti')},'Sortir')}
+const mouvRow=m=>{const l=LOTS[m.lot_id];if(!l)return'';const p=m.parcel_id&&PARCELS[m.parcel_id],b=m.bat_id&&BATS[m.bat_id];const d=m.sortie?days(m.entree)-days(m.sortie):days(m.entree);
+  return`<div class="job" style="cursor:default"><span class="dot" style="background:${l.couleur}"></span><div><div class="t" style="font-size:14.5px">${esc(l.nom)} · ${p?'🌿 '+esc(p.nom):b?'🏠 '+esc(b.nom):'?'}</div><div class="d">${dMini(m.entree)} → ${m.sortie?dMini(m.sortie):'en cours'} · ${d} j${nbOf(m)?' · '+nbOf(m)+' animaux':''}${m.note?' · '+esc(m.note):''}</div></div>${!m.sortie?`<button class="okb" style="background:var(--ink)" data-out="${m.id}">Sortir</button>`:''}</div>`};
+function elevSheetHTML(p){if(!ELEV())return'';const cur=lotsAtParcel(p.id),hist=Object.values(MOUV).filter(m=>m.parcel_id===p.id&&m.sortie).sort((a,b)=>b.entree.localeCompare(a.entree)).slice(0,5);
+  const ja=cur.reduce((a,m)=>a+nbOf(m),0);
+  return`<div class="sec">Pâturage${cur.length?` · ${ja} animaux depuis ${Math.max(...cur.map(m=>days(m.entree)))} j`:''}</div><div class="day">${cur.map(mouvRow).join('')||'<div class="meta">Aucun lot sur cette parcelle.</div>'}${hist.length?'<div class="meta" style="margin-top:8px">Derniers passages</div>'+hist.map(mouvRow).join(''):''}</div>
+   <div class="acts" style="margin-bottom:6px"><button id="pPat">🐄 Mettre un lot au pâturage</button></div>`}
+function bindElevSheet(p){const b=$('#pPat');if(b)b.onclick=()=>placeLot({parcel:p});$$('#shBody [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out))}
+/* modales lots, animaux, bâtiments */
+function lotModal(lid){const l=LOTS[lid];if(!l)return;const an=animsOf(lid).sort((a,b)=>(a.boucle||'').localeCompare(b.boucle||'',undefined,{numeric:true}));const m=openMouv(lid);
+  modal(`${ESP_ICO[l.espece]||''} ${l.nom}`,`<p class="meta" style="margin-top:-6px">${esc(l.espece)} · ${an.length} animaux · ${placeTxt(m)}</p>
+   <div class="acts" style="margin-top:0"><button class="pri" id="lMove">Déplacer le lot</button>${m?`<button id="lOut">Sortir</button>`:''}<button id="lAdd">+ Ajouter des animaux</button><button id="lEdit">Modifier le lot</button></div>
+   <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Boucle</th><th>Nom</th><th>Sexe</th><th>Naissance</th><th>Âge</th></tr></thead><tbody>${an.map(a=>`<tr data-an="${a.id}"><td>${esc(a.boucle)}</td><td>${esc(a.nom||'')}</td><td>${esc(a.sexe||'')}</td><td>${a.naissance?new Date(a.naissance+'T12:00').toLocaleDateString('fr-FR'):'—'}</td><td>${age(a.naissance)}</td></tr>`).join('')||'<tr><td colspan="5" class="meta">Aucun animal dans ce lot.</td></tr>'}</tbody></table></div>`);
+  $('#lMove').onclick=()=>placeLot({lot:l});const o=$('#lOut');if(o)o.onclick=()=>sortirLot(m.id);$('#lAdd').onclick=()=>bulkAnim(lid);$('#lEdit').onclick=()=>lotForm(lid);
+  $$('#mbox [data-an]').forEach(t=>t.onclick=()=>animForm(t.dataset.an))}
+function lotForm(lid){const l=lid?LOTS[lid]:null;const col=l?l.couleur:LOTCOL[Object.keys(LOTS).length%LOTCOL.length];
+  modal(l?'Modifier le lot':'Nouveau lot',`${fld('lN','Nom du lot',l?l.nom:'','text','placeholder="ex. Génisses 2024, Vaches taries" autofocus')}
+   <label class="fld"><span>Espèce</span><select id="lE">${ESPECES.map(e=>`<option ${l&&l.espece===e?'selected':''}>${e}</option>`).join('')}</select></label>
+   <div class="sec" style="margin-top:0">Couleur sur la carte</div><div class="chips" id="lC">${LOTCOL.map(c=>`<button class="chip ${c===col?'on':''}" data-c="${c}" style="padding:4px"><span class="dot" style="background:${c};width:22px;height:22px"></span></button>`).join('')}</div>
+   ${fld('lNote','Note',l?l.note||'':'')}
+   ${l?'<div class="acts" style="margin-top:0"><button class="warn" id="lDel">Supprimer le lot</button></div>':''}`,async()=>{const nom=$('#lN').value.trim();if(!nom){toast('Donnez un nom au lot');return false}
+    const row={nom,espece:$('#lE').value,couleur:($('#lC .chip.on')||{dataset:{c:col}}).dataset.c,note:$('#lNote').value.trim()};
+    if(l){Object.assign(l,row);db(sb.from('crop_lots').update(row).eq('id',l.id));renderElev();refresh();return}
+    const {data,error}=await sb.from('crop_lots').insert(Object.assign({company_id:CO.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}LOTS[data.id]=data;refresh();toast('Lot créé')});
+  $$('#lC .chip').forEach(b=>b.onclick=()=>{$$('#lC .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
+  const d=$('#lDel');if(d)d.onclick=()=>confirmBox(`Supprimer le lot « ${l.nom} » ?`,()=>{delete LOTS[l.id];Object.values(ANIM).forEach(a=>{if(a.lot_id===l.id)a.lot_id=null});Object.values(MOUV).forEach(m=>{if(m.lot_id===l.id)delete MOUV[m.id]});renderElev();refresh();db(sb.from('crop_lots').delete().eq('id',l.id))},'Les animaux restent enregistrés, sans lot. L\'historique de pâturage du lot est effacé.')}
+const lotOpts=cur=>`<option value="">Sans lot</option>${Object.values(LOTS).map(l=>`<option value="${l.id}" ${l.id===cur?'selected':''}>${esc(l.nom)}</option>`).join('')}`;
+function animForm(id,lid){const a=id?ANIM[id]:null;const l=lid?LOTS[lid]:null;const sx=a?a.sexe:'';
+  modal(a?'Animal '+(a.boucle||''):'Nouvel animal',`<div class="two">${fld('aB','N° de boucle',a?a.boucle:'','text','placeholder="FR 12 3456 7890" autofocus')}${fld('aNm','Nom',a?a.nom||'':'')}</div>
+   <div class="two"><label class="fld"><span>Espèce</span><select id="aE">${ESPECES.map(e=>`<option ${(a?a.espece:(l?l.espece:'Bovin'))===e?'selected':''}>${e}</option>`).join('')}</select></label>${fld('aR','Race',a?a.race||'':'','text','placeholder="ex. Charolaise"')}</div>
+   <div class="sec" style="margin-top:0">Sexe</div><div class="chips" id="aS">${['Femelle','Mâle','Mâle castré'].map(s=>`<button class="chip ${s===sx?'on':''}" data-v="${s}" style="padding:6px 12px">${s}</button>`).join('')}</div>
+   <div class="two">${fld('aN','Date de naissance',a?a.naissance||'':'','date')}${fld('aM','Boucle de la mère',a?a.mere||'':'')}</div>
+   <label class="fld"><span>Lot</span><select id="aL">${lotOpts(a?a.lot_id:lid)}</select></label>
+   ${fld('aNote','Note',a?a.note||'':'')}
+   ${a?`<div class="two">${fld('aOut','Sorti le (vente, mort…)',a.sorti||'','date')}<div></div></div><p class="meta">Âge : ${age(a.naissance)}</p><div class="acts" style="margin-top:0"><button class="warn" id="aDel">Supprimer l'animal</button></div>`:''}`,async()=>{
+    const row={boucle:$('#aB').value.trim(),nom:$('#aNm').value.trim(),espece:$('#aE').value,race:$('#aR').value.trim(),sexe:($('#aS .chip.on')||{dataset:{v:''}}).dataset.v,naissance:$('#aN').value||null,mere:$('#aM').value.trim(),lot_id:$('#aL').value||null,note:$('#aNote').value.trim()};
+    if(a)row.sorti=$('#aOut').value||null;if(!row.boucle){toast('Indiquez le numéro de boucle');return false}
+    if(a){Object.assign(a,row);db(sb.from('crop_animaux').update(row).eq('id',a.id));refresh();return}
+    const {data,error}=await sb.from('crop_animaux').insert(Object.assign({company_id:CO.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}ANIM[data.id]=data;refresh();toast('Animal ajouté')});
+  $$('#aS .chip').forEach(b=>b.onclick=()=>{const w=b.classList.contains('on');$$('#aS .chip').forEach(x=>x.classList.remove('on'));if(!w)b.classList.add('on')});
+  const d=$('#aDel');if(d)d.onclick=()=>confirmBox(`Supprimer l'animal ${a.boucle} ?`,()=>{delete ANIM[a.id];refresh();db(sb.from('crop_animaux').delete().eq('id',a.id))},'Pour une vente ou une mort, indiquez plutôt la date de sortie : l\'animal reste dans l\'historique.')}
+function bulkAnim(lid){const ks=Object.keys(LOTS);if(!lid&&ks.length===1)lid=ks[0];const l=lid?LOTS[lid]:null;
+  modal('Ajouter des animaux',`<label class="fld"><span>Dans le lot</span><select id="kL">${lotOpts(lid)}</select></label>
+   <label class="fld"><span>Numéros de boucle, un par ligne (date de naissance facultative après le numéro)</span><textarea id="kB" style="height:150px" placeholder="FR1234567890 12/03/2024&#10;FR1234567891 15/03/2024&#10;FR1234567892"></textarea></label>
+   <div class="two"><label class="fld"><span>Espèce</span><select id="kE">${ESPECES.map(e=>`<option ${(l?l.espece:'Bovin')===e?'selected':''}>${e}</option>`).join('')}</select></label>${fld('kR','Race','','text','placeholder="ex. Charolaise"')}</div>
+   <div class="sec" style="margin-top:0">Sexe</div><div class="chips" id="kS">${['Femelle','Mâle','Mâle castré'].map(s=>`<button class="chip" data-v="${s}" style="padding:6px 12px">${s}</button>`).join('')}</div>
+   ${fld('kN','Date de naissance commune (facultatif)','','date')}
+   <p class="note">Pour un seul animal avec tous ses détails (nom, mère…), touchez « Un seul animal ».</p><div class="acts" style="margin-top:0"><button id="kOne">Un seul animal</button></div>`,async()=>{
+    const lines=$('#kB').value.split(/\n+/).map(s=>s.trim()).filter(Boolean);if(!lines.length){toast('Tapez au moins un numéro de boucle');return false}
+    const sexe=($('#kS .chip.on')||{dataset:{v:''}}).dataset.v,nc=$('#kN').value||null;
+    const rows=lines.map(s=>{const m=s.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\s*$/);let nai=nc,b=s;if(m){const y=m[3].length===2?'20'+m[3]:m[3];nai=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;b=s.slice(0,m.index).trim()}
+      return{company_id:CO.id,lot_id:$('#kL').value||null,boucle:b,espece:$('#kE').value,race:$('#kR').value.trim(),sexe,naissance:nai}});
+    const {data,error}=await sb.from('crop_animaux').insert(rows).select();if(error){toast('Erreur : '+error.message);return false}(data||[]).forEach(r=>ANIM[r.id]=r);refresh();renderElev();toast(`${rows.length} ${rows.length>1?'animaux ajoutés':'animal ajouté'}`)},'Ajouter');
+  $$('#kS .chip').forEach(b=>b.onclick=()=>{const w=b.classList.contains('on');$$('#kS .chip').forEach(x=>x.classList.remove('on'));if(!w)b.classList.add('on')});
+  $('#kOne').onclick=()=>{const v=$('#kL').value;$('#modal').classList.remove('on');setTimeout(()=>animForm(null,v||null),60)}}
+function batModal(bid){const b=BATS[bid];if(!b)return;const ls=lotsAtBat(bid),hist=Object.values(MOUV).filter(m=>m.bat_id===bid&&m.sortie).sort((x,y)=>y.entree.localeCompare(x.entree)).slice(0,6);
+  modal('🏠 '+b.nom,`<p class="meta" style="margin-top:-6px">${esc(b.type||'Bâtiment')} · ${fmt(areaM2(b.geo))} m² · ${ls.reduce((a,m)=>a+nbOf(m),0)} animaux</p>
+   <div class="day">${ls.map(mouvRow).join('')||'<div class="meta">Aucun lot dans ce bâtiment.</div>'}${hist.length?'<div class="meta" style="margin-top:8px">Historique</div>'+hist.map(mouvRow).join(''):''}</div>
+   <div class="acts"><button class="pri" id="bIn">Rentrer un lot</button><button id="bRen">Renommer</button><button class="warn" id="bDel">Supprimer le bâtiment</button></div>`);
+  $('#bIn').onclick=()=>placeLot({bat:b});$$('#mbox [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out));
+  $('#bRen').onclick=()=>modal('Bâtiment',`${fld('bN','Nom',b.nom)}<label class="fld"><span>Type</span><select id="bT"><option value="">—</option>${BAT_T.map(t=>`<option ${t===b.type?'selected':''}>${t}</option>`).join('')}</select></label>`,()=>{b.nom=$('#bN').value.trim()||b.nom;b.type=$('#bT').value;renderElev();refresh();db(sb.from('crop_batiments').update({nom:b.nom,type:b.type}).eq('id',b.id))});
+  $('#bDel').onclick=()=>confirmBox(`Supprimer « ${b.nom} » ?`,()=>{delete BATS[b.id];Object.values(MOUV).forEach(m=>{if(m.bat_id===b.id)delete MOUV[m.id]});renderElev();refresh();db(sb.from('crop_batiments').delete().eq('id',b.id))},'Son historique d\'occupation sera effacé.')}
+function renderElevPage(){const el=$('#elevPage');if(!ELEV()){el.innerHTML=`${head('Élevage')}<div class="empty">Module élevage désactivé.<br>Activez-le dans l'onglet Équipe › Réglages.</div>`;return}
+  const lots=Object.values(LOTS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));const act=Object.values(ANIM).filter(a=>!a.sorti);const sans=act.filter(a=>!a.lot_id||!LOTS[a.lot_id]);
+  const open=Object.values(MOUV).filter(m=>!m.sortie&&LOTS[m.lot_id]);const past=open.filter(m=>m.parcel_id).reduce((a,m)=>a+nbOf(m),0),bat=open.filter(m=>m.bat_id).reduce((a,m)=>a+nbOf(m),0);
+  const hist=Object.values(MOUV).filter(m=>LOTS[m.lot_id]).sort((a,b)=>(b.sortie||'9999').localeCompare(a.sortie||'9999')||b.entree.localeCompare(a.entree)).slice(0,15);
+  el.innerHTML=`${head('Élevage')}
+   <div class="kpi"><div><b>${act.length}</b><span>animaux</span></div><div><b>${past}</b><span>au pâturage</span></div><div><b>${bat}</b><span>en bâtiment</span></div></div>
+   <div class="acts" style="margin:0 0 4px"><button class="pri" id="eLot">+ Nouveau lot</button><button id="eAn">+ Ajouter des animaux</button><button id="eBat">+ Dessiner un bâtiment</button></div>
+   <div class="sec">Lots (${lots.length})</div>
+   ${lots.map(l=>{const m=openMouv(l.id),n=animsOf(l.id).length;return`<button class="row" data-lot="${l.id}"><span class="dot" style="background:${l.couleur}"></span><div style="flex:1"><div class="t">${ESP_ICO[l.espece]||''} ${esc(l.nom)} <span class="meta">· ${n} animaux</span></div><div class="d">${placeTxt(m)}</div></div><span class="okb" style="background:var(--ink)" data-mv="${l.id}">Déplacer</span></button>`}).join('')||'<div class="meta">Créez un lot pour regrouper vos animaux (ex. Génisses, Vaches allaitantes, Brebis).</div>'}
+   ${sans.length?`<div class="sec">Animaux sans lot (${sans.length})</div><div class="day">${sans.slice(0,40).map(a=>`<div class="job" data-an="${a.id}"><div><div class="t" style="font-size:14.5px">${esc(a.boucle)}${a.nom?' · '+esc(a.nom):''}</div><div class="d">${esc(a.espece)}${a.sexe?' · '+esc(a.sexe):''} · ${age(a.naissance)}</div></div></div>`).join('')}</div>`:''}
+   <div class="sec">Bâtiments (${Object.keys(BATS).length})</div>
+   ${Object.values(BATS).map(b=>{const n=lotsAtBat(b.id).reduce((a,m)=>a+nbOf(m),0);return`<button class="row" data-bat="${b.id}"><span class="dot" style="background:#7a5a3a"></span><div style="flex:1"><div class="t">🏠 ${esc(b.nom)}</div><div class="d">${esc(b.type||'Bâtiment')} · ${fmt(areaM2(b.geo))} m² · ${n} animaux</div></div></button>`}).join('')||'<div class="meta">Dessinez vos bâtiments sur la carte pour y rentrer des lots.</div>'}
+   <div class="sec">Mouvements récents</div><div class="day">${hist.map(mouvRow).join('')||'<div class="meta">Aucun mouvement pour l\'instant.</div>'}</div>`;
+  $('#eLot').onclick=()=>lotForm();$('#eAn').onclick=()=>bulkAnim(null);$('#eBat').onclick=startDrawBat;
+  $$('#elevPage [data-lot]').forEach(b=>b.onclick=()=>lotModal(b.dataset.lot));$$('#elevPage [data-mv]').forEach(b=>b.onclick=e=>{e.stopPropagation();placeLot({lot:LOTS[b.dataset.mv]})});
+  $$('#elevPage [data-bat]').forEach(b=>b.onclick=()=>{const x=BATS[b.dataset.bat];show('map');if(x&&x.geo)map.fitBounds(L.geoJSON(x.geo).getBounds(),{maxZoom:19});setTimeout(()=>batModal(b.dataset.bat),350)});
+  $$('#elevPage [data-an]').forEach(b=>b.onclick=()=>animForm(b.dataset.an));$$('#elevPage [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out))}
+function elevToggleHTML(){return`<div class="sec">Réglages</div><div class="box inl" style="justify-content:space-between"><div><b style="font-weight:600">Module élevage</b><div class="meta">Lots d'animaux, pâturage, bâtiments</div></div><button class="sw ${ELEV()?'on':''}" id="elevSw" aria-label="Activer le module élevage"><i></i></button></div>`}
+function bindElevToggle(){const s=$('#elevSw');if(s)s.onclick=async()=>{const on=!ELEV();CO.opts=Object.assign({},CO.opts||{},{elevage:on});const c=COMPANIES.find(x=>x.id===CO.id);if(c)c.opts=CO.opts;
+  const {error}=await sb.from('crop_companies').update({opts:CO.opts}).eq('id',CO.id);if(error)return toast('Erreur : '+error.message);await loadElev();boot();show('team');toast(on?'Module élevage activé : nouvel onglet Élevage':'Module élevage désactivé')}}
+
 /* ================= sélection multiple ================= */
 function toggleSel(key){sel.has(key)?sel.delete(key):sel.add(key);restyle();selbar();hint()}
 function setSel(on){selMode=on;$('#selBtn').classList.toggle('on',on);if(!on){sel.clear();restyle()}else{closeSheet();if(map.getZoom()<14)toast('Zoomez sur vos champs puis touchez les parcelles')}selbar();hint()}
@@ -742,7 +898,7 @@ function selbar(){const b=$('#selbar');if(!selMode){b.classList.remove('on');ret
 
 /* ================= planning ================= */
 let wkOff=0;
-function refresh(){if($('#v-plan').classList.contains('on'))(isMgr()?renderPlan:renderMine)();if($('#v-bilan').classList.contains('on'))renderBilan();if($('#v-team').classList.contains('on'))(isMgr()?renderTeam:renderProfil)();legend()}
+function refresh(){if($('#v-plan').classList.contains('on'))(isMgr()?renderPlan:renderMine)();if($('#v-bilan').classList.contains('on'))renderBilan();if($('#v-elev').classList.contains('on'))renderElevPage();if($('#v-team').classList.contains('on'))(isMgr()?renderTeam:renderProfil)();legend()}
 const head=t=>`<div class="brand">${esc(CO.name)}</div><h1>${t}</h1>`;
 const campPick=()=>`<div class="campbar"><button data-cp="-1" aria-label="Campagne précédente">‹</button><b>Campagne ${campL(CAMP)}</b><button data-cp="1" aria-label="Campagne suivante">›</button></div>`;
 const bindCamp=()=>$$('[data-cp]').forEach(b=>b.onclick=()=>setCAMP(CAMP+ +b.dataset.cp));
@@ -824,6 +980,7 @@ async function renderTeam(){const {data:inv}=await sb.from('crop_invites').selec
    ${inv&&inv.length?`<div class="sec">Invitations en attente</div>${inv.map(i=>`<div class="box inl" style="justify-content:space-between"><div><b class="code">${esc(i.code)}</b><div class="meta">${ROLE_L[i.role]}${i.label?' · '+esc(i.label):''} · expire le ${new Date(i.expires_at).toLocaleDateString('fr-FR')}</div></div><div class="acts" style="margin:0"><button data-sh="${esc(i.code)}" data-r="${i.role}">Envoyer</button><button class="warn" data-del="${esc(i.code)}">Annuler</button></div></div>`).join('')}`:''}
    <div class="sec">Exploitation</div>
    <div class="box"><label class="fld" style="margin:0"><span>Nom affiché à l'équipe</span><input id="fFerme" value="${esc(CO.name)}"></label></div>
+   ${elevToggleHTML()}
    ${accountHTML()}`;
   $('#invS').onclick=()=>invite('salarie');$('#invA').onclick=()=>invite('associe');
   $$('#teamPage [data-role]').forEach(b=>b.onclick=()=>{const m=MEMBERS.find(x=>x.user_id===b.dataset.role);const r=m.role==='associe'?'salarie':'associe';m.role=r;renderTeam();db(sb.from('crop_members').update({role:r}).eq('company_id',CO.id).eq('user_id',m.user_id))});
@@ -831,7 +988,7 @@ async function renderTeam(){const {data:inv}=await sb.from('crop_invites').selec
   $$('#teamPage [data-sh]').forEach(b=>b.onclick=()=>showInvite(b.dataset.sh,b.dataset.r));
   $$('#teamPage [data-del]').forEach(b=>b.onclick=()=>db(sb.from('crop_invites').delete().eq('code',b.dataset.del),()=>renderTeam()));
   $('#fFerme').onchange=e=>{const v=e.target.value.trim();if(!v)return;CO.name=v;db(sb.from('crop_companies').update({name:v}).eq('id',CO.id));toast('Nom enregistré')};
-  bindAccount()}
+  bindElevToggle();bindAccount()}
 function invite(role){modal(role==='associe'?'Inviter un associé':'Inviter un salarié',fld('iL','Pour qui ? (facultatif)','','text','placeholder="ex. Luc"'),()=>{
   db(sb.from('crop_invites').insert({company_id:CO.id,role,label:$('#iL').value.trim()}).select().single(),r=>{showInvite(r.code,role,r.label);if($('#v-team').classList.contains('on'))renderTeam()})},'Créer l\'invitation')}
 function showInvite(code,role,label){const url=BASE()+'#join-'+code;const msg=`${label?'Salut '+label+', r':'R'}ejoins l'équipe ${CO.name} sur CropWork Pro : ${url} (code ${code})`;
@@ -883,7 +1040,7 @@ function notify(text){toast(text);try{if(navigator.vibrate)navigator.vibrate(120
 const SB_URL='https://pubeyoebhqsmuyfmxfpc.supabase.co',SB_KEY='sb_publishable_XTFXuhtOcRJr6ZCg2um0dA_9yG8Ac6E';
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,lock:async(name,acquireTimeout,fn)=>await fn()}});
 const TO=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
-let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},IVS={},TAS={},EVENTS=[],PK=new Map(),chan=null;
+let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},IVS={},TAS={},EVENTS=[],LOTS={},ANIM={},BATS={},MOUV={},PK=new Map(),chan=null;
 const isMgr=()=>ROLE==='owner'||ROLE==='associe';
 const KEY=p=>p.rpg_id||('p:'+p.id);
 const nameOf=uid=>{if(uid===ME?.id)return ME.prenom||'Moi';const m=MEMBERS.find(x=>x.user_id===uid);return m?(m.prenom||'Quelqu\'un'):'Quelqu\'un'};
@@ -896,7 +1053,8 @@ async function loadCompany(){const c=CO.id;
   MEMBERS=(m.data||[]).map(x=>Object.assign({prenom:'',nom:'',tel:''},pr.find(y=>y.user_id===x.user_id)||{},x)).sort((a,b)=>({owner:0,associe:1,salarie:2}[a.role]-{owner:0,associe:1,salarie:2}[b.role]));
   ROLE=(MEMBERS.find(x=>x.user_id===ME.id)||{}).role;
   PARCELS={};PK=new Map();(p.data||[]).forEach(r=>{PARCELS[r.id]=r;PK.set(KEY(r),r.id)});
-  IVS={};(iv.data||[]).forEach(r=>IVS[r.id]=r);TAS={};(ta.data||[]).forEach(r=>TAS[r.id]=r);EVENTS=e.data||[];subscribe()}
+  IVS={};(iv.data||[]).forEach(r=>IVS[r.id]=r);TAS={};(ta.data||[]).forEach(r=>TAS[r.id]=r);EVENTS=e.data||[];await loadElev();subscribe()}
+function elevRT(D,pl){if(pl.eventType==='DELETE')delete D[pl.old.id];else D[pl.new.id]=pl.new;renderElev();if(!$('#modal').classList.contains('on')){refresh();if(curId)renderSheet()}}
 function subscribe(){if(chan)sb.removeChannel(chan);const f=`company_id=eq.${CO.id}`;
   chan=sb.channel('cw-'+CO.id)
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_parcels',filter:f},pl=>{
@@ -904,6 +1062,10 @@ function subscribe(){if(chan)sb.removeChannel(chan);const f=`company_id=eq.${CO.
       else{const r=pl.new;const k=KEY(r);PARCELS[r.id]=r;PK.set(k,r.id);if(!feats.has(k)&&r.geo)addFeature(k,r.geo,{surf_parc:r.surface});else setLabel(k)}
       restyle();if(curId)renderSheet();refresh()})
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_interventions',filter:f},pl=>{if(pl.eventType==='DELETE')delete IVS[pl.old.id];else IVS[pl.new.id]=pl.new;relabel();restyle();if(curId&&!$('#modal').classList.contains('on'))renderSheet();refresh()})
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_lots',filter:f},pl=>elevRT(LOTS,pl))
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_animaux',filter:f},pl=>elevRT(ANIM,pl))
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_batiments',filter:f},pl=>elevRT(BATS,pl))
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_mouv',filter:f},pl=>elevRT(MOUV,pl))
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_tas',filter:f},pl=>{if(pl.eventType==='DELETE')delete TAS[pl.old.id];else TAS[pl.new.id]=pl.new;renderTas();if(curId&&!$('#modal').classList.contains('on'))renderSheet()})
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'crop_events',filter:f},pl=>{const e=pl.new;EVENTS.unshift(e);EVENTS=EVENTS.slice(0,30);
       if(e.actor!==ME.id&&(isMgr()||!e.managers_only)&&(!e.target||e.target.includes(ME.id)||isMgr()))notify(`${nameOf(e.actor)} ${e.text}`);refresh()})
@@ -964,8 +1126,8 @@ async function start0(){LG.classList.add('on');LG.innerHTML='<div style="text-al
   const u=session.user;let {data:pr}=await sb.from('profiles').select('*').eq('user_id',u.id).maybeSingle();
   if(!pr){pr={user_id:u.id,prenom:u.user_metadata?.prenom||'',nom:u.user_metadata?.nom||'',tel:''};await sb.from('profiles').upsert(pr)}
   ME={id:u.id,email:u.email,prenom:pr.prenom,nom:pr.nom,tel:pr.tel};
-  const {data:ms}=await sb.from('crop_members').select('role,company_id,crop_companies(name)').eq('user_id',u.id);
-  COMPANIES=(ms||[]).map(m=>({id:m.company_id,name:m.crop_companies?m.crop_companies.name:'Exploitation',role:m.role}));
+  const {data:ms}=await sb.from('crop_members').select('role,company_id,crop_companies(name,opts)').eq('user_id',u.id);
+  COMPANIES=(ms||[]).map(m=>({id:m.company_id,name:m.crop_companies?m.crop_companies.name:'Exploitation',opts:m.crop_companies?m.crop_companies.opts||{}:{},role:m.role}));
   if(!COMPANIES.length||pendingJoinF())return onboarding();
   const want=ls.get('cw-co');CO=COMPANIES.find(c=>c.id===want)||COMPANIES[0];ls.set('cw-co',CO.id);
   await loadCompany();LG.classList.remove('on');boot();subscribePush()}
@@ -976,11 +1138,11 @@ function legend(){const el=$('#legend');const c={};Object.values(PARCELS).forEac
   el.style.display=ks.length?'block':'none';el.innerHTML=`<div class="lgh">${campL(CAMP)}</div>`+ks.slice(0,8).map(k=>`<div><i style="background:${cultCol(k)||'#fff'};border:1px solid #0003"></i>${esc(k)} · ${fmt(c[k],1)} ha</div>`).join('')}
 function show(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(v==='map')setTimeout(()=>map.invalidateSize(),50);if(v==='map'&&selMode)selbar();else $('#selbar').classList.remove('on');refresh()}
-const ICON={map:'<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.6 3.5 5.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',bilan:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
-function redraw(){vec.clearLayers();feats.clear();lastKey='';Object.values(PARCELS).forEach(p=>p.geo&&addFeature(KEY(p),p.geo,{surf_parc:p.surface}));restyle();renderTas();legend();loadRPG()}
+const ICON={map:'<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.6 3.5 5.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',bilan:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',elev:'<path d="M5 10c0-3 2-5 4-5h6c2 0 4 2 4 5v5c0 2-1.5 4-3.5 4h-7C6.5 19 5 17 5 15z"/><path d="M5 9 2.5 7.5M19 9l2.5-1.5M9.5 12h.01M14.5 12h.01M10 16h4"/>'};
+function redraw(){vec.clearLayers();feats.clear();lastKey='';Object.values(PARCELS).forEach(p=>p.geo&&addFeature(KEY(p),p.geo,{surf_parc:p.surface}));restyle();renderTas();renderElev();legend();loadRPG()}
 let booted=false;
-function boot(){closeSheet();setSel(false);placeTas=null;
-  const TB=isMgr()?[['map','Carte','map'],['plan','Planning','plan'],['bilan','Bilan','bilan'],['team','Équipe','team']]:[['map','Carte','map'],['plan','Mes tâches','list'],['team','Profil','me']];
+function boot(){closeSheet();setSel(false);placeTas=null;stopDraw();
+  const EL=ELEV()?[['elev','Élevage','elev']]:[];const TB=isMgr()?[['map','Carte','map'],['plan','Planning','plan'],...EL,['bilan','Bilan','bilan'],['team','Équipe','team']]:[['map','Carte','map'],['plan','Mes tâches','list'],...EL,['team','Profil','me']];
   $('#tabs').innerHTML=TB.map(([v,l,i],k)=>`<button data-v="${v}" class="${k===0?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICON[i]}</svg>${l}</button>`).join('');
   $$('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
   $('#selBtn').style.display=isMgr()?'grid':'none';$('#searchWrap').style.visibility=isMgr()?'visible':'hidden';
