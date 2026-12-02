@@ -754,8 +754,9 @@ function age(d){if(!d)return'—';const a=new Date(d+'T12:00'),n=new Date(TODAY+
 function placeTxt(m){if(!m)return'Pas placé';const p=m.parcel_id&&PARCELS[m.parcel_id],b=m.bat_id&&BATS[m.bat_id];
   return`${p?'Au pâturage · '+esc(p.nom):b?'En bâtiment · '+esc(b.nom):'?'} depuis le ${dMini(m.entree)} (${days(m.entree)} j)`}
 function areaM2(geo){try{const r=geo.coordinates[0];let s=0;const R=6378137,rad=Math.PI/180;for(let i=0;i<r.length-1;i++){const [x1,y1]=r[i],[x2,y2]=r[i+1];s+=(x2-x1)*rad*(2+Math.sin(y1*rad)+Math.sin(y2*rad))}return Math.abs(s*R*R/2)}catch(e){return 0}}
-async function loadElev(){LOTS={};ANIM={};BATS={};MOUV={};if(!ELEV())return;const c=CO.id;
+async function loadElev(){LOTS={};ANIM={};BATS={};MOUV={};SOINS={};if(!ELEV())return;const c=CO.id;
   const [l,a,b,m]=await Promise.all([sb.from('crop_lots').select('*').eq('company_id',c),sb.from('crop_animaux').select('*').eq('company_id',c),sb.from('crop_batiments').select('*').eq('company_id',c),sb.from('crop_mouv').select('*').eq('company_id',c).order('entree',{ascending:false}).limit(2000)]);
+  const so=await sb.from('crop_soins').select('*').eq('company_id',c).order('date',{ascending:false}).limit(5000);(so.data||[]).forEach(r=>SOINS[r.id]=r);
   (l.data||[]).forEach(r=>LOTS[r.id]=r);(a.data||[]).forEach(r=>ANIM[r.id]=r);(b.data||[]).forEach(r=>BATS[r.id]=r);(m.data||[]).forEach(r=>MOUV[r.id]=r)}
 function renderElev(){batLayer.clearLayers();elevLayer.clearLayers();if(!ELEV())return;
   Object.values(BATS).forEach(b=>{if(!b.geo)return;const ls=lotsAtBat(b.id),n=ls.reduce((a,m)=>a+nbOf(m),0);
@@ -832,9 +833,9 @@ function bindElevSheet(p){const b=$('#pPat');if(b)b.onclick=()=>placeLot({parcel
 /* modales lots, animaux, bâtiments */
 function lotModal(lid){const l=LOTS[lid];if(!l)return;const an=animsOf(lid).sort((a,b)=>(a.boucle||'').localeCompare(b.boucle||'',undefined,{numeric:true}));const m=openMouv(lid);
   modal(`${ESP_ICO[l.espece]||''} ${l.nom}`,`<p class="meta" style="margin-top:-6px">${esc(l.espece)} · ${an.length} animaux · ${placeTxt(m)}</p>
-   <div class="acts" style="margin-top:0"><button class="pri" id="lMove">Déplacer le lot</button>${isMgr()?'<button id="lPlan">🚚 Planifier</button>':''}${m?`<button id="lOut">Sortir</button>`:''}<button id="lAdd">+ Ajouter des animaux</button><button id="lEdit">Modifier le lot</button></div>
-   <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Boucle</th><th>Nom</th><th>Sexe</th><th>Naissance</th><th>Âge</th></tr></thead><tbody>${an.map(a=>`<tr data-an="${a.id}"><td>${esc(a.boucle)}</td><td>${esc(a.nom||'')}</td><td>${esc(a.sexe||'')}</td><td>${a.naissance?new Date(a.naissance+'T12:00').toLocaleDateString('fr-FR'):'—'}</td><td>${age(a.naissance)}</td></tr>`).join('')||'<tr><td colspan="5" class="meta">Aucun animal dans ce lot.</td></tr>'}</tbody></table></div>`);
-  $('#lMove').onclick=()=>placeLot({lot:l});const lp=$('#lPlan');if(lp)lp.onclick=()=>placeLot({lot:l,plan:true});const o=$('#lOut');if(o)o.onclick=()=>sortirLot(m.id);$('#lAdd').onclick=()=>bulkAnim(lid);$('#lEdit').onclick=()=>lotForm(lid);
+   <div class="acts" style="margin-top:0"><button class="pri" id="lMove">Déplacer le lot</button>${isMgr()?'<button id="lPlan">🚚 Planifier</button>':''}${m?`<button id="lOut">Sortir</button>`:''}<button id="lSoin">💉 Soin pour tout le lot</button><button id="lAdd">+ Ajouter des animaux</button><button id="lEdit">Modifier le lot</button></div>
+   <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Boucle</th><th>Nom</th><th>Sexe</th><th>Naissance</th><th>Âge</th><th>Dernier soin</th></tr></thead><tbody>${an.map(a=>{const ls=soinsOf(a.id)[0];return`<tr data-an="${a.id}"><td>${esc(a.boucle)}</td><td>${esc(a.nom||'')}</td><td>${esc(a.sexe||'')}</td><td>${a.naissance?new Date(a.naissance+'T12:00').toLocaleDateString('fr-FR'):'—'}</td><td>${age(a.naissance)}</td><td>${ls?soinIco(ls.type)+' '+dFr(ls.date):'—'}</td></tr>`}).join('')||'<tr><td colspan="6" class="meta">Aucun animal dans ce lot.</td></tr>'}</tbody></table></div>`);
+  $('#lMove').onclick=()=>placeLot({lot:l});const lp=$('#lPlan');if(lp)lp.onclick=()=>placeLot({lot:l,plan:true});const o=$('#lOut');if(o)o.onclick=()=>sortirLot(m.id);$('#lAdd').onclick=()=>bulkAnim(lid);$('#lEdit').onclick=()=>lotForm(lid);$('#lSoin').onclick=()=>lotSoinForm(lid);
   $$('#mbox [data-an]').forEach(t=>t.onclick=()=>animForm(t.dataset.an))}
 function lotForm(lid){const l=lid?LOTS[lid]:null;const col=l?l.couleur:LOTCOL[Object.keys(LOTS).length%LOTCOL.length];
   modal(l?'Modifier le lot':'Nouveau lot',`${fld('lN','Nom du lot',l?l.nom:'','text','placeholder="ex. Génisses 2024, Vaches taries" autofocus')}
@@ -847,6 +848,73 @@ function lotForm(lid){const l=lid?LOTS[lid]:null;const col=l?l.couleur:LOTCOL[Ob
     const {data,error}=await sb.from('crop_lots').insert(Object.assign({company_id:CO.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}LOTS[data.id]=data;refresh();toast('Lot créé')});
   $$('#lC .chip').forEach(b=>b.onclick=()=>{$$('#lC .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
   const d=$('#lDel');if(d)d.onclick=()=>confirmBox(`Supprimer le lot « ${l.nom} » ?`,()=>{delete LOTS[l.id];Object.values(ANIM).forEach(a=>{if(a.lot_id===l.id)a.lot_id=null});Object.values(MOUV).forEach(m=>{if(m.lot_id===l.id)delete MOUV[m.id]});renderElev();refresh();db(sb.from('crop_lots').delete().eq('id',l.id))},'Les animaux restent enregistrés, sans lot. L\'historique de pâturage du lot est effacé.')}
+const SOIN_T=[['Déparasitage','🪱'],['Vaccination','💉'],['Traitement / antibiotique','💊'],['Vitamines / minéraux','🧪'],['Parage','🦶'],['Écornage','🐂'],['Castration','✂️'],['Insémination / saillie','❤️'],['Échographie / gestation','🔍'],['Pesée','⚖️'],['Vêlage / mise bas','🍼'],['Autre','📝']];
+const VEL='Vêlage / mise bas',soinIco=t=>(SOIN_T.find(x=>x[0]===t)||['','📝'])[1],nBoucle=x=>(x||'').replace(/\s/g,'').toUpperCase();
+const soinsOf=aid=>Object.values(SOINS).filter(x=>x.animal_id===aid).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+const dFr=d=>d?new Date(d+'T12:00').toLocaleDateString('fr-FR'):'—',eur=v=>(Math.round(v*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+function soinCost(d){d=d||{};const pr=num(d.prix),vo=num(d.vol),ds=num(d.dose);if(pr==null||!vo||ds==null)return null;const ml=vo*(d.volU==='L'?1000:1);
+  let dose=ds;if(d.doseMode==='kg'){const kg=num(d.poids);if(!kg)return null;dose=ds*kg/10}return{dose,cout:pr/ml*dose}}
+function soinLine(x){const d=x.data||{};const c=soinCost(d);let t=x.type===VEL?`Veau ${esc(d.veau||'?')}${d.sexe?' · '+esc(d.sexe):''}${d.facilite?' · '+esc(d.facilite):''}${d.poids_veau?' · '+esc(d.poids_veau)+' kg':''}${d.etat==='Mort-né'?' · mort-né':''}`:[x.produit,x.dose].filter(Boolean).map(esc).join(' · ');
+  if(c)t+=(t?' · ':'')+eur(c.cout);return t}
+function soinRows(list){return list.map(x=>`<div class="job" data-so="${x.id}"><div style="flex:1"><div class="t" style="font-size:14.5px">${soinIco(x.type)} ${esc(x.type)}</div><div class="d">${soinLine(x)||'—'}${x.note?' · '+esc(x.note):''}</div></div><span class="meta">${dFr(x.date)}</span></div>`).join('')}
+function soinFields(x,n){const d=(x&&x.data)||{};const t=x?x.type:'Déparasitage';
+  return `<div class="two">${fld('sD','Date',x?x.date:TODAY,'date')}<label class="fld"><span>Intervention</span><select id="sT">${SOIN_T.filter(o=>o[0]!==VEL).map(o=>`<option ${o[0]===t?'selected':''}>${o[0]}</option>`).join('')}</select></label></div>
+   <div class="two">${fld('sP','Produit',x?x.produit||'':'','text','placeholder="ex. Ivomec, Bovilis BVD"')}${fld('sLot','N° de lot du produit',d.lotp||'')}</div>
+   <div class="sec" style="margin-top:2px">Calcul du coût</div>
+   <div class="two">${fld('sPr','Prix du flacon / bidon (€)',d.prix||'','text','inputmode="decimal" placeholder="ex. 85"')}<div class="two" style="gap:6px">${fld('sVo','Contenance',d.vol||'','text','inputmode="decimal" placeholder="ex. 500"')}<label class="fld"><span>Unité</span><select id="sVoU"><option ${d.volU!=='L'?'selected':''}>mL</option><option ${d.volU==='L'?'selected':''}>L</option></select></label></div></div>
+   <div class="two">${fld('sDs','Dose (mL)',d.dose||'','text','inputmode="decimal" placeholder="ex. 10"')}<label class="fld"><span>Dose donnée</span><select id="sDm"><option value="an" ${d.doseMode!=='kg'?'selected':''}>par animal</option><option value="kg" ${d.doseMode==='kg'?'selected':''}>pour 10 kg de poids</option></select></label></div>
+   <div id="sKgW">${fld('sKg','Poids moyen des animaux (kg)',d.poids||'','text','inputmode="decimal" placeholder="ex. 450"')}</div>
+   <div class="calc" id="sCalc" style="margin:2px 0 10px"></div>
+   <div class="two">${fld('sAv','Délai d\'attente viande (j)',d.av||'','text','inputmode="numeric"')}${fld('sAl','Délai d\'attente lait (j)',d.al||'','text','inputmode="numeric"')}</div>
+   <div class="two">${fld('sVet','Intervenant / vétérinaire',d.vet||'')}${fld('sNote','Note',x?x.note||'':'')}</div>
+   <input type="hidden" id="sN" value="${n||1}">`}
+function bindSoinCalc(){const up=()=>{const n=+$('#sN').value||1;const d=readSoin().data;const c=soinCost(d);const el=$('#sCalc');
+   el.innerHTML=c?`Dose : <b>${(Math.round(c.dose*10)/10).toLocaleString('fr-FR')} mL</b> par animal · Coût : <b>${eur(c.cout)}</b> par animal${n>1?` · <b>${eur(c.cout*n)}</b> pour ${n} animaux (${(Math.round(c.dose*n*10)/10).toLocaleString('fr-FR')} mL)`:''}`:'Renseignez le prix, la contenance et la dose pour calculer le coût.';
+   $('#sKgW').style.display=$('#sDm').value==='kg'?'':'none'};
+  ['#sPr','#sVo','#sVoU','#sDs','#sDm','#sKg'].forEach(k=>{$(k).oninput=up;$(k).onchange=up});up()}
+function readSoin(){const g=k=>{const e=$(k);return e?e.value.trim():''};
+  const data={prix:g('#sPr'),vol:g('#sVo'),volU:g('#sVoU'),dose:g('#sDs'),doseMode:g('#sDm'),poids:g('#sKg'),av:g('#sAv'),al:g('#sAl'),vet:g('#sVet'),lotp:g('#sLot')};
+  Object.keys(data).forEach(k=>{if(data[k]===''||(k==='volU'&&data[k]==='mL')||(k==='doseMode'&&data[k]==='an'))delete data[k]});
+  const c=soinCost(data);if(c)data.cout=Math.round(c.cout*100)/100;
+  return{date:g('#sD')||TODAY,type:g('#sT'),produit:g('#sP'),dose:c?(Math.round(c.dose*10)/10).toLocaleString('fr-FR')+' mL':(data.dose?data.dose+' mL':''),note:g('#sNote'),data}}
+function soinForm(aid,sid){const a=ANIM[aid];if(!a)return;const x=sid?SOINS[sid]:null;if(x&&x.type===VEL)return velageForm(aid,sid);const back=()=>setTimeout(()=>animForm(aid),30);
+  modal(`${x?'Soin':'Nouveau soin'} · ${a.boucle}`,soinFields(x,1)+(x?'<div class="acts" style="margin-top:0"><button class="warn" id="sDel">Supprimer</button></div>':''),async()=>{const row=readSoin();
+    if(x){Object.assign(x,row);db(sb.from('crop_soins').update(row).eq('id',x.id));back();return}
+    const {data,error}=await sb.from('crop_soins').insert(Object.assign({company_id:CO.id,animal_id:aid,done_by:ME.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}SOINS[data.id]=data;toast('Soin enregistré');back()},'Enregistrer',back);
+  bindSoinCalc();const d=$('#sDel');if(d)d.onclick=()=>{delete SOINS[x.id];db(sb.from('crop_soins').delete().eq('id',x.id));toast('Soin supprimé');animForm(aid)}}
+function lotSoinForm(lid){const l=LOTS[lid];const an=animsOf(lid);if(!an.length){toast('Aucun animal dans ce lot');return}const back=()=>setTimeout(()=>lotModal(lid),30);
+  modal(`Soin pour tout le lot · ${l.nom}`,`<p class="meta" style="margin-top:-6px">Le soin sera enregistré sur la fiche de chacun des ${an.length} animaux.</p>`+soinFields(null,an.length),async()=>{const row=readSoin();
+    const rows=an.map(a=>Object.assign({company_id:CO.id,animal_id:a.id,done_by:ME.id},row));const {data,error}=await sb.from('crop_soins').insert(rows).select();if(error){toast('Erreur : '+error.message);return false}
+    (data||[]).forEach(r=>SOINS[r.id]=r);toast(`Soin enregistré sur ${rows.length} animaux`);back()},'Enregistrer',back);bindSoinCalc()}
+function velageForm(aid,sid){const a=ANIM[aid];const x=sid?SOINS[sid]:null;const d=(x&&x.data)||{};const back=()=>setTimeout(()=>animForm(aid),30);
+  modal(`${x?'Vêlage':'Déclarer un vêlage'} · ${a.boucle}`,`<div class="two">${fld('vD','Date du vêlage',x?x.date:TODAY,'date')}${fld('vB','N° de boucle du veau',d.veau||'','text','placeholder="FR …"')}</div>
+   <div class="sec" style="margin-top:0">Sexe du veau</div><div class="chips" id="vS">${['Femelle','Mâle'].map(v=>`<button class="chip ${d.sexe===v?'on':''}" data-v="${v}" style="padding:6px 12px">${v}</button>`).join('')}</div>
+   <div class="two"><label class="fld"><span>Facilité</span><select id="vF">${['Sans aide','Aide facile','Aide difficile','Césarienne'].map(v=>`<option ${d.facilite===v?'selected':''}>${v}</option>`).join('')}</select></label>${fld('vP','Poids de naissance (kg)',d.poids_veau||'','text','inputmode="decimal"')}</div>
+   <div class="two"><label class="fld"><span>État</span><select id="vE">${['Vivant','Mort-né'].map(v=>`<option ${d.etat===v?'selected':''}>${v}</option>`).join('')}</select></label>${fld('vN','Note',x?x.note||'':'')}</div>
+   ${x?'<div class="acts" style="margin-top:0"><button class="warn" id="vDel">Supprimer</button></div>':`<label class="fld" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="vAdd" checked style="width:auto"><span style="margin:0">Ajouter le veau au cheptel (dans le lot de la mère)</span></label>`}`,async()=>{
+    const data={veau:$('#vB').value.trim(),sexe:($('#vS .chip.on')||{dataset:{v:''}}).dataset.v,facilite:$('#vF').value,poids_veau:$('#vP').value.trim(),etat:$('#vE').value};
+    const row={date:$('#vD').value||TODAY,type:VEL,produit:'',dose:'',note:$('#vN').value.trim(),data};
+    if(x){Object.assign(x,row);db(sb.from('crop_soins').update(row).eq('id',x.id));back();return}
+    const {data:r,error}=await sb.from('crop_soins').insert(Object.assign({company_id:CO.id,animal_id:aid,done_by:ME.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}SOINS[r.id]=r;
+    const add=$('#vAdd');if(add&&add.checked&&data.veau&&data.etat==='Vivant'&&!Object.values(ANIM).some(z=>nBoucle(z.boucle)===nBoucle(data.veau))){
+      const {data:c,error:e2}=await sb.from('crop_animaux').insert({company_id:CO.id,boucle:data.veau,espece:a.espece,race:a.race||'',sexe:data.sexe,naissance:row.date,mere:a.boucle,lot_id:a.lot_id||null,note:''}).select().single();if(e2)toast('Veau non ajouté : '+e2.message);else{ANIM[c.id]=c;refresh()}}
+    toast('Vêlage enregistré');back()},'Enregistrer',back);
+  $$('#vS .chip').forEach(b=>b.onclick=()=>{const w=b.classList.contains('on');$$('#vS .chip').forEach(z=>z.classList.remove('on'));if(!w)b.classList.add('on')});
+  const dl=$('#vDel');if(dl)dl.onclick=()=>{delete SOINS[x.id];db(sb.from('crop_soins').delete().eq('id',x.id));toast('Vêlage supprimé');animForm(aid)}}
+function animHealth(a){const so=soinsOf(a.id);const sv=so.filter(x=>x.type!==VEL),vel=so.filter(x=>x.type===VEL);
+  const known=new Set(vel.map(x=>nBoucle((x.data||{}).veau)).filter(Boolean));const kids=Object.values(ANIM).filter(z=>z.mere&&nBoucle(z.mere)===nBoucle(a.boucle)&&!known.has(nBoucle(z.boucle))).sort((p,q)=>(q.naissance||'').localeCompare(p.naissance||''));
+  const mom=a.mere?Object.values(ANIM).find(z=>nBoucle(z.boucle)===nBoucle(a.mere)):null;const tot=sv.reduce((t,x)=>t+(soinCost(x.data)?soinCost(x.data).cout:0),0);
+  let h=`<div class="sec">Soins et interventions (${sv.length})${tot?` · ${eur(tot)}`:''}</div><div class="day">${soinRows(sv)||'<div class="meta">Aucun soin enregistré.</div>'}</div><div class="acts" style="margin-top:6px"><button class="pri" id="aSoin">+ Ajouter un soin</button></div>`;
+  if(a.sexe==='Femelle'){h+=`<div class="sec">Vêlages (${vel.length+kids.length})</div><div class="day">${soinRows(vel)}${kids.map(z=>`<div class="job" data-kid="${z.id}"><div style="flex:1"><div class="t" style="font-size:14.5px">🍼 Veau ${esc(z.boucle)}</div><div class="d">${esc(z.sexe||'')}${z.sorti?' · sorti':''} · ${age(z.naissance)}</div></div><span class="meta">${dFr(z.naissance)}</span></div>`).join('')||(vel.length?'':'<div class="meta">Aucun vêlage enregistré.</div>')}</div>
+    <div class="acts" style="margin-top:6px"><button id="aVel">🍼 Déclarer un vêlage</button></div>`}
+  if(mom)h+=`<p class="meta" style="margin-top:10px">Mère : <a href="#" data-kid="${mom.id}">${esc(mom.boucle)}${mom.nom?' · '+esc(mom.nom):''}</a></p>`;
+  return h}
+function bindHealth(a){const s=$('#aSoin');if(s)s.onclick=()=>soinForm(a.id);const v=$('#aVel');if(v)v.onclick=()=>velageForm(a.id);
+  $$('#mbox [data-so]').forEach(r=>r.onclick=()=>soinForm(a.id,r.dataset.so));$$('#mbox [data-kid]').forEach(r=>r.onclick=e=>{e.preventDefault();animForm(r.dataset.kid)})}
+function soinsCSV(){const rows=[['Date','Boucle','Nom','Lot','Intervention','Produit','N° lot produit','Dose','Coût (€)','Délai viande (j)','Délai lait (j)','Intervenant','Veau','Sexe veau','Facilité','Poids veau (kg)','État','Note']];
+  Object.values(SOINS).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(x=>{const a=ANIM[x.animal_id]||{};const d=x.data||{};const c=soinCost(d);
+    rows.push([dFr(x.date),a.boucle||'',a.nom||'',(LOTS[a.lot_id]||{}).nom||'',x.type,x.produit||'',d.lotp||'',x.dose||'',c?String(Math.round(c.cout*100)/100):'',d.av||'',d.al||'',d.vet||'',d.veau||'',d.sexe||'',d.facilite||'',d.poids_veau||'',d.etat||'',x.note||''])});
+  csv('registre-sanitaire-'+(CO.nom||'elevage'),rows)}
 const lotOpts=cur=>`<option value="">Sans lot</option>${Object.values(LOTS).map(l=>`<option value="${l.id}" ${l.id===cur?'selected':''}>${esc(l.nom)}</option>`).join('')}`;
 function animForm(id,lid){const a=id?ANIM[id]:null;const l=lid?LOTS[lid]:null;const sx=a?a.sexe:'';
   modal(a?'Animal '+(a.boucle||''):'Nouvel animal',`<div class="two">${fld('aB','N° de boucle',a?a.boucle:'','text','placeholder="FR 12 3456 7890" autofocus')}${fld('aNm','Nom',a?a.nom||'':'')}</div>
@@ -855,13 +923,14 @@ function animForm(id,lid){const a=id?ANIM[id]:null;const l=lid?LOTS[lid]:null;co
    <div class="two">${fld('aN','Date de naissance',a?a.naissance||'':'','date')}${fld('aM','Boucle de la mère',a?a.mere||'':'')}</div>
    <label class="fld"><span>Lot</span><select id="aL">${lotOpts(a?a.lot_id:lid)}</select></label>
    ${fld('aNote','Note',a?a.note||'':'')}
-   ${a?`<div class="two">${fld('aOut','Sorti le (vente, mort…)',a.sorti||'','date')}<div></div></div><p class="meta">Âge : ${age(a.naissance)}</p><div class="acts" style="margin-top:0"><button class="warn" id="aDel">Supprimer l'animal</button></div>`:''}`,async()=>{
+   ${a?`<div class="two">${fld('aOut','Sorti le (vente, mort…)',a.sorti||'','date')}<div></div></div><p class="meta">Âge : ${age(a.naissance)}</p>${animHealth(a)}<div class="acts"><button class="warn" id="aDel">Supprimer l'animal</button></div>`:''}`,async()=>{
     const row={boucle:$('#aB').value.trim(),nom:$('#aNm').value.trim(),espece:$('#aE').value,race:$('#aR').value.trim(),sexe:($('#aS .chip.on')||{dataset:{v:''}}).dataset.v,naissance:$('#aN').value||null,mere:$('#aM').value.trim(),lot_id:$('#aL').value||null,note:$('#aNote').value.trim()};
     if(a)row.sorti=$('#aOut').value||null;if(!row.boucle){toast('Indiquez le numéro de boucle');return false}
     if(a){Object.assign(a,row);db(sb.from('crop_animaux').update(row).eq('id',a.id));refresh();return}
     const {data,error}=await sb.from('crop_animaux').insert(Object.assign({company_id:CO.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}ANIM[data.id]=data;refresh();toast('Animal ajouté')});
   $$('#aS .chip').forEach(b=>b.onclick=()=>{const w=b.classList.contains('on');$$('#aS .chip').forEach(x=>x.classList.remove('on'));if(!w)b.classList.add('on')});
-  const d=$('#aDel');if(d)d.onclick=()=>confirmBox(`Supprimer l'animal ${a.boucle} ?`,()=>{delete ANIM[a.id];refresh();db(sb.from('crop_animaux').delete().eq('id',a.id))},'Pour une vente ou une mort, indiquez plutôt la date de sortie : l\'animal reste dans l\'historique.')}
+  if(a)bindHealth(a);
+  const d=$('#aDel');if(d)d.onclick=()=>confirmBox(`Supprimer l'animal ${a.boucle} ?`,()=>{delete ANIM[a.id];Object.values(SOINS).forEach(x=>{if(x.animal_id===a.id)delete SOINS[x.id]});refresh();db(sb.from('crop_animaux').delete().eq('id',a.id))},'Pour une vente ou une mort, indiquez plutôt la date de sortie : l\'animal reste dans l\'historique.')}
 function bulkAnim(lid){const ks=Object.keys(LOTS);if(!lid&&ks.length===1)lid=ks[0];const l=lid?LOTS[lid]:null;
   modal('Ajouter des animaux',`<label class="fld"><span>Dans le lot</span><select id="kL">${lotOpts(lid)}</select></label>
    <label class="fld"><span>Numéros de boucle, un par ligne (date de naissance facultative après le numéro)</span><textarea id="kB" style="height:150px" placeholder="FR1234567890 12/03/2024&#10;FR1234567891 15/03/2024&#10;FR1234567892"></textarea></label>
@@ -896,8 +965,10 @@ function renderElevPage(){const el=$('#elevPage');if(!ELEV()){el.innerHTML=`${he
    ${sans.length?`<div class="sec">Animaux sans lot (${sans.length})</div><div class="day">${sans.slice(0,40).map(a=>`<div class="job" data-an="${a.id}"><div><div class="t" style="font-size:14.5px">${esc(a.boucle)}${a.nom?' · '+esc(a.nom):''}</div><div class="d">${esc(a.espece)}${a.sexe?' · '+esc(a.sexe):''} · ${age(a.naissance)}</div></div></div>`).join('')}</div>`:''}
    <div class="sec">Bâtiments (${Object.keys(BATS).length})</div>
    ${Object.values(BATS).map(b=>{const n=lotsAtBat(b.id).reduce((a,m)=>a+nbOf(m),0);return`<button class="row" data-bat="${b.id}"><span class="dot" style="background:#7a5a3a"></span><div style="flex:1"><div class="t">🏠 ${esc(b.nom)}</div><div class="d">${esc(b.type||'Bâtiment')} · ${fmt(areaM2(b.geo))} m² · ${n} animaux</div></div></button>`}).join('')||'<div class="meta">Dessinez vos bâtiments sur la carte pour y rentrer des lots.</div>'}
+   <div class="sec">Soins récents</div><div class="day">${Object.values(SOINS).filter(x=>ANIM[x.animal_id]).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,8).map(x=>`<div class="job" data-an="${x.animal_id}"><div style="flex:1"><div class="t" style="font-size:14.5px">${soinIco(x.type)} ${esc(x.type)} · ${esc(ANIM[x.animal_id].boucle)}</div><div class="d">${soinLine(x)||'—'}</div></div><span class="meta">${dFr(x.date)}</span></div>`).join('')||'<div class="meta">Ouvrez un animal ou un lot pour enregistrer un soin (vaccin, déparasitage…).</div>'}</div>
+   <div class="acts" style="margin-top:6px"><button id="eReg">📋 Registre sanitaire (CSV)</button></div>
    <div class="sec">Mouvements récents</div><div class="day">${hist.map(mouvRow).join('')||'<div class="meta">Aucun mouvement pour l\'instant.</div>'}</div>`;
-  $('#eLot').onclick=()=>lotForm();const ep=$('#ePlan');if(ep)ep.onclick=()=>placeLot({plan:true});bindPm('#elevPage');$('#eAn').onclick=()=>bulkAnim(null);$('#eBat').onclick=startDrawBat;
+  $('#eLot').onclick=()=>lotForm();const ep=$('#ePlan');if(ep)ep.onclick=()=>placeLot({plan:true});bindPm('#elevPage');$('#eAn').onclick=()=>bulkAnim(null);$('#eBat').onclick=startDrawBat;$('#eReg').onclick=soinsCSV;
   $$('#elevPage [data-lot]').forEach(b=>b.onclick=()=>lotModal(b.dataset.lot));$$('#elevPage [data-mv]').forEach(b=>b.onclick=e=>{e.stopPropagation();placeLot({lot:LOTS[b.dataset.mv]})});
   $$('#elevPage [data-bat]').forEach(b=>b.onclick=()=>{const x=BATS[b.dataset.bat];show('map');if(x&&x.geo)map.fitBounds(L.geoJSON(x.geo).getBounds(),{maxZoom:19});setTimeout(()=>batModal(b.dataset.bat),350)});
   $$('#elevPage [data-an]').forEach(b=>b.onclick=()=>animForm(b.dataset.an));$$('#elevPage [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out))}
@@ -1091,7 +1162,7 @@ function notify(text){toast(text);try{if(navigator.vibrate)navigator.vibrate(120
 const SB_URL='https://pubeyoebhqsmuyfmxfpc.supabase.co',SB_KEY='sb_publishable_XTFXuhtOcRJr6ZCg2um0dA_9yG8Ac6E';
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,lock:async(name,acquireTimeout,fn)=>await fn()}});
 const TO=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
-let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},IVS={},TAS={},EVENTS=[],LOTS={},ANIM={},BATS={},MOUV={},PK=new Map(),chan=null;
+let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},IVS={},TAS={},EVENTS=[],LOTS={},ANIM={},BATS={},MOUV={},SOINS={},PK=new Map(),chan=null;
 const isMgr=()=>ROLE==='owner'||ROLE==='associe';
 const KEY=p=>p.rpg_id||('p:'+p.id);
 const nameOf=uid=>{if(uid===ME?.id)return ME.prenom||'Moi';const m=MEMBERS.find(x=>x.user_id===uid);return m?(m.prenom||'Quelqu\'un'):'Quelqu\'un'};
@@ -1117,6 +1188,7 @@ function subscribe(){if(chan)sb.removeChannel(chan);const f=`company_id=eq.${CO.
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_animaux',filter:f},pl=>elevRT(ANIM,pl))
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_batiments',filter:f},pl=>elevRT(BATS,pl))
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_mouv',filter:f},pl=>elevRT(MOUV,pl))
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_soins',filter:f},pl=>elevRT(SOINS,pl))
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_tas',filter:f},pl=>{if(pl.eventType==='DELETE')delete TAS[pl.old.id];else TAS[pl.new.id]=pl.new;renderTas();if(curId&&!$('#modal').classList.contains('on'))renderSheet()})
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'crop_events',filter:f},pl=>{const e=pl.new;EVENTS.unshift(e);EVENTS=EVENTS.slice(0,30);
       if(e.actor!==ME.id&&(isMgr()||!e.managers_only)&&(!e.target||e.target.includes(ME.id)||isMgr()))notify(`${nameOf(e.actor)} ${e.text}`);refresh()})
