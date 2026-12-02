@@ -349,6 +349,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 
   <section class="view" id="v-plan"><div class="page" id="planPage"></div></section>
   <section class="view" id="v-elev"><div class="page" id="elevPage"></div></section>
+  <section class="view" id="v-mat"><div class="page" id="matPage"></div></section>
   <section class="view" id="v-bilan"><div class="page" id="bilanPage"></div></section>
   <section class="view" id="v-team"><div class="page" id="teamPage"></div></section>
 
@@ -832,10 +833,10 @@ function elevSheetHTML(p){if(!ELEV())return'';const cur=lotsAtParcel(p.id),hist=
 function bindElevSheet(p){const b=$('#pPat');if(b)b.onclick=()=>placeLot({parcel:p});const pp=$('#pPlan');if(pp)pp.onclick=()=>placeLot({parcel:p,plan:true});$$('#shBody [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out));bindPm('#shBody')}
 /* modales lots, animaux, bâtiments */
 function lotModal(lid){const l=LOTS[lid];if(!l)return;const an=animsOf(lid).sort((a,b)=>(a.boucle||'').localeCompare(b.boucle||'',undefined,{numeric:true}));const m=openMouv(lid);
-  modal(`${ESP_ICO[l.espece]||''} ${l.nom}`,`<p class="meta" style="margin-top:-6px">${esc(l.espece)} · ${an.length} animaux · ${placeTxt(m)}</p>
-   <div class="acts" style="margin-top:0"><button class="pri" id="lMove">Déplacer le lot</button>${isMgr()?'<button id="lPlan">🚚 Planifier</button>':''}${m?`<button id="lOut">Sortir</button>`:''}<button id="lSoin">💉 Soin pour tout le lot</button><button id="lAdd">+ Ajouter des animaux</button><button id="lEdit">Modifier le lot</button></div>
-   <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Boucle</th><th>Nom</th><th>Sexe</th><th>Naissance</th><th>Âge</th><th>Dernier soin</th></tr></thead><tbody>${an.map(a=>{const ls=soinsOf(a.id)[0];return`<tr data-an="${a.id}"><td>${esc(a.boucle)}</td><td>${esc(a.nom||'')}</td><td>${esc(a.sexe||'')}</td><td>${a.naissance?new Date(a.naissance+'T12:00').toLocaleDateString('fr-FR'):'—'}</td><td>${age(a.naissance)}</td><td>${ls?soinIco(ls.type)+' '+dFr(ls.date):'—'}</td></tr>`}).join('')||'<tr><td colspan="6" class="meta">Aucun animal dans ce lot.</td></tr>'}</tbody></table></div>`);
-  $('#lMove').onclick=()=>placeLot({lot:l});const lp=$('#lPlan');if(lp)lp.onclick=()=>placeLot({lot:l,plan:true});const o=$('#lOut');if(o)o.onclick=()=>sortirLot(m.id);$('#lAdd').onclick=()=>bulkAnim(lid);$('#lEdit').onclick=()=>lotForm(lid);$('#lSoin').onclick=()=>lotSoinForm(lid);
+  modal(`${ESP_ICO[l.espece]||''} ${l.nom}`,`<p class="meta" style="margin-top:-6px">${esc(l.espece)} · ${an.length} animaux · ${placeTxt(m)}${(g=>g!=null?' · GMQ moyen '+gFmt(g):'')(lotGmq(lid))}</p>
+   <div class="acts" style="margin-top:0"><button class="pri" id="lMove">Déplacer le lot</button>${isMgr()?'<button id="lPlan">🚚 Planifier</button>':''}${m?`<button id="lOut">Sortir</button>`:''}<button id="lSoin">💉 Soin pour tout le lot</button><button id="lPes">⚖️ Pesée du lot</button><button id="lAdd">+ Ajouter des animaux</button><button id="lEdit">Modifier le lot</button></div>
+   <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Boucle</th><th>Nom</th><th>Sexe</th><th>Naissance</th><th>Âge</th><th>Poids · GMQ</th><th>Dernier soin</th></tr></thead><tbody>${an.map(a=>{const ls=soinsOf(a.id).filter(x=>x.type!==PES)[0];return`<tr data-an="${a.id}"><td>${esc(a.boucle)}</td><td>${esc(a.nom||'')}</td><td>${esc(a.sexe||'')}</td><td>${a.naissance?new Date(a.naissance+'T12:00').toLocaleDateString('fr-FR'):'—'}</td><td>${age(a.naissance)}</td><td>${(g=>g?fmt(g.last.kg,0)+' kg'+(g.g!=null?'<br><span class="meta">'+gFmt(g.g)+'</span>':''):'—')(gmqInfo(a))}</td><td>${ls?soinIco(ls.type)+' '+dFr(ls.date):'—'}</td></tr>`}).join('')||'<tr><td colspan="7" class="meta">Aucun animal dans ce lot.</td></tr>'}</tbody></table></div>`);
+  $('#lMove').onclick=()=>placeLot({lot:l});const lp=$('#lPlan');if(lp)lp.onclick=()=>placeLot({lot:l,plan:true});const o=$('#lOut');if(o)o.onclick=()=>sortirLot(m.id);$('#lAdd').onclick=()=>bulkAnim(lid);$('#lEdit').onclick=()=>lotForm(lid);$('#lSoin').onclick=()=>lotSoinForm(lid);$('#lPes').onclick=()=>lotPeseeForm(lid);
   $$('#mbox [data-an]').forEach(t=>t.onclick=()=>animForm(t.dataset.an))}
 function lotForm(lid){const l=lid?LOTS[lid]:null;const col=l?l.couleur:LOTCOL[Object.keys(LOTS).length%LOTCOL.length];
   modal(l?'Modifier le lot':'Nouveau lot',`${fld('lN','Nom du lot',l?l.nom:'','text','placeholder="ex. Génisses 2024, Vaches taries" autofocus')}
@@ -849,16 +850,16 @@ function lotForm(lid){const l=lid?LOTS[lid]:null;const col=l?l.couleur:LOTCOL[Ob
   $$('#lC .chip').forEach(b=>b.onclick=()=>{$$('#lC .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
   const d=$('#lDel');if(d)d.onclick=()=>confirmBox(`Supprimer le lot « ${l.nom} » ?`,()=>{delete LOTS[l.id];Object.values(ANIM).forEach(a=>{if(a.lot_id===l.id)a.lot_id=null});Object.values(MOUV).forEach(m=>{if(m.lot_id===l.id)delete MOUV[m.id]});renderElev();refresh();db(sb.from('crop_lots').delete().eq('id',l.id))},'Les animaux restent enregistrés, sans lot. L\'historique de pâturage du lot est effacé.')}
 const SOIN_T=[['Déparasitage','🪱'],['Vaccination','💉'],['Traitement / antibiotique','💊'],['Vitamines / minéraux','🧪'],['Parage','🦶'],['Écornage','🐂'],['Castration','✂️'],['Insémination / saillie','❤️'],['Échographie / gestation','🔍'],['Pesée','⚖️'],['Vêlage / mise bas','🍼'],['Autre','📝']];
-const VEL='Vêlage / mise bas',soinIco=t=>(SOIN_T.find(x=>x[0]===t)||['','📝'])[1],nBoucle=x=>(x||'').replace(/\s/g,'').toUpperCase();
+const VEL='Vêlage / mise bas',PES='Pesée',soinIco=t=>(SOIN_T.find(x=>x[0]===t)||['','📝'])[1],nBoucle=x=>(x||'').replace(/\s/g,'').toUpperCase();
 const soinsOf=aid=>Object.values(SOINS).filter(x=>x.animal_id===aid).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 const dFr=d=>d?new Date(d+'T12:00').toLocaleDateString('fr-FR'):'—',eur=v=>(Math.round(v*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 function soinCost(d){d=d||{};const pr=num(d.prix),vo=num(d.vol),ds=num(d.dose);if(pr==null||!vo||ds==null)return null;const ml=vo*(d.volU==='L'?1000:1);
   let dose=ds;if(d.doseMode==='kg'){const kg=num(d.poids);if(!kg)return null;dose=ds*kg/10}return{dose,cout:pr/ml*dose}}
-function soinLine(x){const d=x.data||{};const c=soinCost(d);let t=x.type===VEL?`Veau ${esc(d.veau||'?')}${d.sexe?' · '+esc(d.sexe):''}${d.facilite?' · '+esc(d.facilite):''}${d.poids_veau?' · '+esc(d.poids_veau)+' kg':''}${d.etat==='Mort-né'?' · mort-né':''}`:[x.produit,x.dose].filter(Boolean).map(esc).join(' · ');
+function soinLine(x){const d=x.data||{};if(x.type===PES)return d.poids_kg?fmt(+d.poids_kg,0)+' kg':'';const c=soinCost(d);let t=x.type===VEL?`Veau ${esc(d.veau||'?')}${d.sexe?' · '+esc(d.sexe):''}${d.facilite?' · '+esc(d.facilite):''}${d.poids_veau?' · '+esc(d.poids_veau)+' kg':''}${d.etat==='Mort-né'?' · mort-né':''}`:[x.produit,x.dose].filter(Boolean).map(esc).join(' · ');
   if(c)t+=(t?' · ':'')+eur(c.cout);return t}
 function soinRows(list){return list.map(x=>`<div class="job" data-so="${x.id}"><div style="flex:1"><div class="t" style="font-size:14.5px">${soinIco(x.type)} ${esc(x.type)}</div><div class="d">${soinLine(x)||'—'}${x.note?' · '+esc(x.note):''}</div></div><span class="meta">${dFr(x.date)}</span></div>`).join('')}
 function soinFields(x,n){const d=(x&&x.data)||{};const t=x?x.type:'Déparasitage';
-  return `<div class="two">${fld('sD','Date',x?x.date:TODAY,'date')}<label class="fld"><span>Intervention</span><select id="sT">${SOIN_T.filter(o=>o[0]!==VEL).map(o=>`<option ${o[0]===t?'selected':''}>${o[0]}</option>`).join('')}</select></label></div>
+  return `<div class="two">${fld('sD','Date',x?x.date:TODAY,'date')}<label class="fld"><span>Intervention</span><select id="sT">${SOIN_T.filter(o=>o[0]!==VEL&&o[0]!==PES).map(o=>`<option ${o[0]===t?'selected':''}>${o[0]}</option>`).join('')}</select></label></div>
    <div class="two">${fld('sP','Produit',x?x.produit||'':'','text','placeholder="ex. Ivomec, Bovilis BVD"')}${fld('sLot','N° de lot du produit',d.lotp||'')}</div>
    <div class="sec" style="margin-top:2px">Calcul du coût</div>
    <div class="two">${fld('sPr','Prix du flacon / bidon (€)',d.prix||'','text','inputmode="decimal" placeholder="ex. 85"')}<div class="two" style="gap:6px">${fld('sVo','Contenance',d.vol||'','text','inputmode="decimal" placeholder="ex. 500"')}<label class="fld"><span>Unité</span><select id="sVoU"><option ${d.volU!=='L'?'selected':''}>mL</option><option ${d.volU==='L'?'selected':''}>L</option></select></label></div></div>
@@ -877,7 +878,7 @@ function readSoin(){const g=k=>{const e=$(k);return e?e.value.trim():''};
   Object.keys(data).forEach(k=>{if(data[k]===''||(k==='volU'&&data[k]==='mL')||(k==='doseMode'&&data[k]==='an'))delete data[k]});
   const c=soinCost(data);if(c)data.cout=Math.round(c.cout*100)/100;
   return{date:g('#sD')||TODAY,type:g('#sT'),produit:g('#sP'),dose:c?(Math.round(c.dose*10)/10).toLocaleString('fr-FR')+' mL':(data.dose?data.dose+' mL':''),note:g('#sNote'),data}}
-function soinForm(aid,sid){const a=ANIM[aid];if(!a)return;const x=sid?SOINS[sid]:null;if(x&&x.type===VEL)return velageForm(aid,sid);const back=()=>setTimeout(()=>animForm(aid),30);
+function soinForm(aid,sid){const a=ANIM[aid];if(!a)return;const x=sid?SOINS[sid]:null;if(x&&x.type===VEL)return velageForm(aid,sid);if(x&&x.type===PES)return peseeForm(aid,sid);const back=()=>setTimeout(()=>animForm(aid),30);
   modal(`${x?'Soin':'Nouveau soin'} · ${a.boucle}`,soinFields(x,1)+(x?'<div class="acts" style="margin-top:0"><button class="warn" id="sDel">Supprimer</button></div>':''),async()=>{const row=readSoin();
     if(x){Object.assign(x,row);db(sb.from('crop_soins').update(row).eq('id',x.id));back();return}
     const {data,error}=await sb.from('crop_soins').insert(Object.assign({company_id:CO.id,animal_id:aid,done_by:ME.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}SOINS[data.id]=data;toast('Soin enregistré');back()},'Enregistrer',back);
@@ -901,20 +902,53 @@ function velageForm(aid,sid){const a=ANIM[aid];const x=sid?SOINS[sid]:null;const
     toast('Vêlage enregistré');back()},'Enregistrer',back);
   $$('#vS .chip').forEach(b=>b.onclick=()=>{const w=b.classList.contains('on');$$('#vS .chip').forEach(z=>z.classList.remove('on'));if(!w)b.classList.add('on')});
   const dl=$('#vDel');if(dl)dl.onclick=()=>{delete SOINS[x.id];db(sb.from('crop_soins').delete().eq('id',x.id));toast('Vêlage supprimé');animForm(aid)}}
-function animHealth(a){const so=soinsOf(a.id);const sv=so.filter(x=>x.type!==VEL),vel=so.filter(x=>x.type===VEL);
+const daysB=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+function birthW(a){const v=Object.values(SOINS).find(x=>x.type===VEL&&nBoucle((x.data||{}).veau)===nBoucle(a.boucle));const w=v?num(v.data.poids_veau):null;return w&&a.naissance?{date:a.naissance,kg:w}:null}
+function weighs(a){const l=Object.values(SOINS).filter(x=>x.animal_id===a.id&&x.type===PES&&num((x.data||{}).poids_kg)).map(x=>({id:x.id,date:x.date,kg:num(x.data.poids_kg)})).sort((p,q)=>p.date.localeCompare(q.date));const b=birthW(a);return b&&(!l.length||l[0].date>b.date)?[Object.assign({birth:true},b),...l]:l}
+const gmq=(p,q)=>{const d=daysB(p.date,q.date);return d>0?(q.kg-p.kg)/d*1000:null},gFmt=g=>g==null?'—':fmt(Math.round(g),0)+' g/j';
+function gmqInfo(a){const w=weighs(a);if(!w.length)return null;const L=w[w.length-1];return{last:L,n:w.filter(x=>!x.birth).length,g:w.length>1?gmq(w[w.length-2],L):null,gAll:w.length>1?gmq(w[0],L):null,from:w[0]}}
+function peseeSection(a){const w=weighs(a);const gi=gmqInfo(a);
+  const rows=w.map((x,k)=>`<tr ${x.birth?'':`data-so="${x.id}"`}><td>${dFr(x.date)}</td><td><b>${fmt(x.kg,0)} kg</b>${x.birth?' <span class="meta">naissance</span>':''}</td><td>${k?gFmt(gmq(w[k-1],x)):'—'}</td><td>${k?(x.kg-w[k-1].kg>=0?'+':'')+fmt(x.kg-w[k-1].kg,0)+' kg':''}</td></tr>`).reverse().join('');
+  return `<div class="sec">Pesées et GMQ${gi&&gi.g!=null?` · <b style="color:var(--ink)">${gFmt(gi.g)}</b>`:''}</div>
+   ${gi?`<p class="meta" style="margin:-4px 0 8px">Dernier poids : <b>${fmt(gi.last.kg,0)} kg</b> le ${dFr(gi.last.date)}${gi.gAll!=null?` · GMQ depuis ${gi.from.birth?'la naissance':'la 1re pesée'} : <b>${gFmt(gi.gAll)}</b>`:''}</p>`:''}
+   ${w.length?`<div class="tbl"><table><thead><tr><th>Date</th><th>Poids</th><th>GMQ</th><th>Écart</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="meta">Aucune pesée enregistrée.</div>'}
+   <div class="acts" style="margin-top:6px"><button id="aPes">⚖️ Nouvelle pesée</button></div>`}
+function peseeForm(aid,sid){const a=ANIM[aid];if(!a)return;const x=sid?SOINS[sid]:null;const back=()=>setTimeout(()=>animForm(aid),30);
+  const prevOf=d=>weighs(a).filter(w=>w.id!==sid&&w.date<d).pop();
+  modal(`${x?'Pesée':'Nouvelle pesée'} · ${a.boucle}`,`<div class="two">${fld('pD','Date',x?x.date:TODAY,'date')}${fld('pK','Poids (kg)',x?(x.data||{}).poids_kg||'':'','text','inputmode="decimal" autofocus placeholder="ex. 312"')}</div>
+   <div class="calc" id="pCalc"></div>${fld('pN','Note',x?x.note||'':'','text','placeholder="ex. pesée au sevrage, bascule coop"')}
+   ${x?'<div class="acts" style="margin-top:0"><button class="warn" id="pDel">Supprimer</button></div>':''}`,async()=>{const kg=num($('#pK').value);if(!kg){toast('Indiquez le poids');return false}
+    const row={date:$('#pD').value||TODAY,type:PES,produit:'',dose:'',note:$('#pN').value.trim(),data:{poids_kg:String(kg)}};
+    if(x){Object.assign(x,row);db(sb.from('crop_soins').update(row).eq('id',x.id));back();return}
+    const {data,error}=await sb.from('crop_soins').insert(Object.assign({company_id:CO.id,animal_id:aid,done_by:ME.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}SOINS[data.id]=data;toast('Pesée enregistrée');back()},'Enregistrer',back);
+  const up=()=>{const kg=num($('#pK').value),d=$('#pD').value||TODAY;const pv=prevOf(d);$('#pCalc').innerHTML=pv?(kg?`Depuis le ${dFr(pv.date)} (${fmt(pv.kg,0)} kg${pv.birth?', naissance':''}) : <b>${kg-pv.kg>=0?'+':''}${fmt(kg-pv.kg,0)} kg</b> en ${daysB(pv.date,d)} jours · GMQ <b>${gFmt(gmq(pv,{date:d,kg}))}</b>`:`Pesée précédente : ${fmt(pv.kg,0)} kg le ${dFr(pv.date)}`):'Première pesée de cet animal.'};
+  $('#pK').oninput=up;$('#pD').onchange=up;up();const dl=$('#pDel');if(dl)dl.onclick=()=>{delete SOINS[x.id];db(sb.from('crop_soins').delete().eq('id',x.id));toast('Pesée supprimée');animForm(aid)}}
+function lotPeseeForm(lid){const l=LOTS[lid];const an=animsOf(lid).sort((a,b)=>(a.boucle||'').localeCompare(b.boucle||'',undefined,{numeric:true}));if(!an.length){toast('Aucun animal dans ce lot');return}const back=()=>setTimeout(()=>lotModal(lid),30);
+  modal(`Pesée du lot · ${l.nom}`,`${fld('pD','Date de la pesée',TODAY,'date')}<p class="meta" style="margin:-4px 0 8px">Saisissez le poids de chaque animal pesé (laissez vide les autres).</p>
+   <div class="tbl"><table><thead><tr><th>Boucle</th><th>Dernier poids</th><th style="width:92px">Poids (kg)</th><th>GMQ</th></tr></thead><tbody>${an.map(a=>{const g=gmqInfo(a);return`<tr><td>${esc(a.boucle)}${a.nom?'<br><span class="meta">'+esc(a.nom)+'</span>':''}</td><td>${g?fmt(g.last.kg,0)+' kg<br><span class="meta">'+dFr(g.last.date)+'</span>':'—'}</td><td><input data-pk="${a.id}" inputmode="decimal" style="width:84px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit"></td><td data-pg="${a.id}">—</td></tr>`}).join('')}</tbody></table></div>
+   <div class="calc" id="pSum" style="margin-top:10px"></div>`,async()=>{const d=$('#pD').value||TODAY;const rows=[];
+    $$('#mbox [data-pk]').forEach(i=>{const kg=num(i.value);if(kg)rows.push({company_id:CO.id,animal_id:i.dataset.pk,done_by:ME.id,date:d,type:PES,produit:'',dose:'',note:'',data:{poids_kg:String(kg)}})});
+    if(!rows.length){toast('Aucun poids saisi');return false}const {data,error}=await sb.from('crop_soins').insert(rows).select();if(error){toast('Erreur : '+error.message);return false}
+    (data||[]).forEach(r=>SOINS[r.id]=r);toast(`${rows.length} pesée${rows.length>1?'s':''} enregistrée${rows.length>1?'s':''}`);back()},'Enregistrer',back);
+  const up=()=>{const d=$('#pD').value||TODAY;let n=0,sk=0,gs=[];$$('#mbox [data-pk]').forEach(i=>{const a=ANIM[i.dataset.pk];const kg=num(i.value);const c=$(`#mbox [data-pg="${a.id}"]`);
+      if(!kg){c.textContent='—';return}n++;sk+=kg;const pv=weighs(a).filter(w=>w.date<d).pop();const g=pv?gmq(pv,{date:d,kg}):null;if(g!=null)gs.push(g);c.innerHTML=g!=null?`<b>${gFmt(g)}</b>`:'1re pesée'});
+    $('#pSum').innerHTML=n?`${n} animaux pesés · poids moyen <b>${fmt(sk/n,0)} kg</b>${gs.length?` · GMQ moyen <b>${gFmt(gs.reduce((a,b)=>a+b,0)/gs.length)}</b>`:''}`:'Le poids moyen et le GMQ moyen du lot s\'affichent ici.'};
+  $$('#mbox [data-pk]').forEach(i=>i.oninput=up);$('#pD').onchange=up;up()}
+function lotGmq(lid){const gs=animsOf(lid).map(gmqInfo).filter(g=>g&&g.g!=null).map(g=>g.g);return gs.length?gs.reduce((a,b)=>a+b,0)/gs.length:null}
+function animHealth(a){const so=soinsOf(a.id);const sv=so.filter(x=>x.type!==VEL&&x.type!==PES),vel=so.filter(x=>x.type===VEL);
   const known=new Set(vel.map(x=>nBoucle((x.data||{}).veau)).filter(Boolean));const kids=Object.values(ANIM).filter(z=>z.mere&&nBoucle(z.mere)===nBoucle(a.boucle)&&!known.has(nBoucle(z.boucle))).sort((p,q)=>(q.naissance||'').localeCompare(p.naissance||''));
   const mom=a.mere?Object.values(ANIM).find(z=>nBoucle(z.boucle)===nBoucle(a.mere)):null;const tot=sv.reduce((t,x)=>t+(soinCost(x.data)?soinCost(x.data).cout:0),0);
-  let h=`<div class="sec">Soins et interventions (${sv.length})${tot?` · ${eur(tot)}`:''}</div><div class="day">${soinRows(sv)||'<div class="meta">Aucun soin enregistré.</div>'}</div><div class="acts" style="margin-top:6px"><button class="pri" id="aSoin">+ Ajouter un soin</button></div>`;
+  let h=`<div class="sec">Soins et interventions (${sv.length})${tot?` · ${eur(tot)}`:''}</div><div class="day">${soinRows(sv)||'<div class="meta">Aucun soin enregistré.</div>'}</div><div class="acts" style="margin-top:6px"><button class="pri" id="aSoin">+ Ajouter un soin</button></div>`+peseeSection(a);
   if(a.sexe==='Femelle'){h+=`<div class="sec">Vêlages (${vel.length+kids.length})</div><div class="day">${soinRows(vel)}${kids.map(z=>`<div class="job" data-kid="${z.id}"><div style="flex:1"><div class="t" style="font-size:14.5px">🍼 Veau ${esc(z.boucle)}</div><div class="d">${esc(z.sexe||'')}${z.sorti?' · sorti':''} · ${age(z.naissance)}</div></div><span class="meta">${dFr(z.naissance)}</span></div>`).join('')||(vel.length?'':'<div class="meta">Aucun vêlage enregistré.</div>')}</div>
     <div class="acts" style="margin-top:6px"><button id="aVel">🍼 Déclarer un vêlage</button></div>`}
   if(mom)h+=`<p class="meta" style="margin-top:10px">Mère : <a href="#" data-kid="${mom.id}">${esc(mom.boucle)}${mom.nom?' · '+esc(mom.nom):''}</a></p>`;
   return h}
-function bindHealth(a){const s=$('#aSoin');if(s)s.onclick=()=>soinForm(a.id);const v=$('#aVel');if(v)v.onclick=()=>velageForm(a.id);
+function bindHealth(a){const s=$('#aSoin');if(s)s.onclick=()=>soinForm(a.id);const v=$('#aVel');if(v)v.onclick=()=>velageForm(a.id);const pz=$('#aPes');if(pz)pz.onclick=()=>peseeForm(a.id);
   $$('#mbox [data-so]').forEach(r=>r.onclick=()=>soinForm(a.id,r.dataset.so));$$('#mbox [data-kid]').forEach(r=>r.onclick=e=>{e.preventDefault();animForm(r.dataset.kid)})}
-function soinsCSV(){const rows=[['Date','Boucle','Nom','Lot','Intervention','Produit','N° lot produit','Dose','Coût (€)','Délai viande (j)','Délai lait (j)','Intervenant','Veau','Sexe veau','Facilité','Poids veau (kg)','État','Note']];
+function soinsCSV(){const rows=[['Date','Boucle','Nom','Lot','Intervention','Produit','N° lot produit','Dose','Coût (€)','Délai viande (j)','Délai lait (j)','Intervenant','Veau','Sexe veau','Facilité','Poids veau (kg)','État','Poids pesée (kg)','Note']];
   Object.values(SOINS).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(x=>{const a=ANIM[x.animal_id]||{};const d=x.data||{};const c=soinCost(d);
-    rows.push([dFr(x.date),a.boucle||'',a.nom||'',(LOTS[a.lot_id]||{}).nom||'',x.type,x.produit||'',d.lotp||'',x.dose||'',c?String(Math.round(c.cout*100)/100):'',d.av||'',d.al||'',d.vet||'',d.veau||'',d.sexe||'',d.facilite||'',d.poids_veau||'',d.etat||'',x.note||''])});
-  csv('registre-sanitaire-'+(CO.nom||'elevage'),rows)}
+    rows.push([dFr(x.date),a.boucle||'',a.nom||'',(LOTS[a.lot_id]||{}).nom||'',x.type,x.produit||'',d.lotp||'',x.dose||'',c?String(Math.round(c.cout*100)/100):'',d.av||'',d.al||'',d.vet||'',d.veau||'',d.sexe||'',d.facilite||'',d.poids_veau||'',d.etat||'',d.poids_kg||'',x.note||''])});
+  csv('registre-sanitaire-'+(CO.name||'elevage'),rows)}
 const lotOpts=cur=>`<option value="">Sans lot</option>${Object.values(LOTS).map(l=>`<option value="${l.id}" ${l.id===cur?'selected':''}>${esc(l.nom)}</option>`).join('')}`;
 function animForm(id,lid){const a=id?ANIM[id]:null;const l=lid?LOTS[lid]:null;const sx=a?a.sexe:'';
   modal(a?'Animal '+(a.boucle||''):'Nouvel animal',`<div class="two">${fld('aB','N° de boucle',a?a.boucle:'','text','placeholder="FR 12 3456 7890" autofocus')}${fld('aNm','Nom',a?a.nom||'':'')}</div>
@@ -961,7 +995,7 @@ function renderElevPage(){const el=$('#elevPage');if(!ELEV()){el.innerHTML=`${he
    <div class="acts" style="margin:0 0 4px"><button class="pri" id="eLot">+ Nouveau lot</button><button id="eAn">+ Ajouter des animaux</button><button id="eBat">+ Dessiner un bâtiment</button>${isMgr()?'<button id="ePlan">🚚 Planifier un déplacement</button>':''}</div>
    ${plannedMoves().length?`<div class="sec">Déplacements prévus (${plannedMoves().length})</div><div class="day">${plannedMoves().map(pmRow).join('')}</div>`:''}
    <div class="sec">Lots (${lots.length})</div>
-   ${lots.map(l=>{const m=openMouv(l.id),n=animsOf(l.id).length;return`<button class="row" data-lot="${l.id}"><span class="dot" style="background:${l.couleur}"></span><div style="flex:1"><div class="t">${ESP_ICO[l.espece]||''} ${esc(l.nom)} <span class="meta">· ${n} animaux</span></div><div class="d">${placeTxt(m)}</div></div><span class="okb" style="background:var(--ink)" data-mv="${l.id}">Déplacer</span></button>`}).join('')||'<div class="meta">Créez un lot pour regrouper vos animaux (ex. Génisses, Vaches allaitantes, Brebis).</div>'}
+   ${lots.map(l=>{const m=openMouv(l.id),n=animsOf(l.id).length;return`<button class="row" data-lot="${l.id}"><span class="dot" style="background:${l.couleur}"></span><div style="flex:1"><div class="t">${ESP_ICO[l.espece]||''} ${esc(l.nom)} <span class="meta">· ${n} animaux</span></div><div class="d">${placeTxt(m)}${(g=>g!=null?' · GMQ '+gFmt(g):'')(lotGmq(l.id))}</div></div><span class="okb" style="background:var(--ink)" data-mv="${l.id}">Déplacer</span></button>`}).join('')||'<div class="meta">Créez un lot pour regrouper vos animaux (ex. Génisses, Vaches allaitantes, Brebis).</div>'}
    ${sans.length?`<div class="sec">Animaux sans lot (${sans.length})</div><div class="day">${sans.slice(0,40).map(a=>`<div class="job" data-an="${a.id}"><div><div class="t" style="font-size:14.5px">${esc(a.boucle)}${a.nom?' · '+esc(a.nom):''}</div><div class="d">${esc(a.espece)}${a.sexe?' · '+esc(a.sexe):''} · ${age(a.naissance)}</div></div></div>`).join('')}</div>`:''}
    <div class="sec">Bâtiments (${Object.keys(BATS).length})</div>
    ${Object.values(BATS).map(b=>{const n=lotsAtBat(b.id).reduce((a,m)=>a+nbOf(m),0);return`<button class="row" data-bat="${b.id}"><span class="dot" style="background:#7a5a3a"></span><div style="flex:1"><div class="t">🏠 ${esc(b.nom)}</div><div class="d">${esc(b.type||'Bâtiment')} · ${fmt(areaM2(b.geo))} m² · ${n} animaux</div></div></button>`}).join('')||'<div class="meta">Dessinez vos bâtiments sur la carte pour y rentrer des lots.</div>'}
@@ -991,7 +1025,7 @@ function selbar(){const b=$('#selbar');if(!selMode){b.classList.remove('on');ret
 
 /* ================= planning ================= */
 let wkOff=0;
-function refresh(){if($('#v-plan').classList.contains('on'))(isMgr()?renderPlan:renderMine)();if($('#v-bilan').classList.contains('on'))renderBilan();if($('#v-elev').classList.contains('on'))renderElevPage();if($('#v-team').classList.contains('on'))(isMgr()?renderTeam:renderProfil)();legend()}
+function refresh(){if($('#v-plan').classList.contains('on'))(isMgr()?renderPlan:renderMine)();if($('#v-bilan').classList.contains('on'))renderBilan();if($('#v-elev').classList.contains('on'))renderElevPage();if($('#v-mat').classList.contains('on'))renderMatPage();if($('#v-team').classList.contains('on'))(isMgr()?renderTeam:renderProfil)();legend()}
 const head=t=>`<div class="brand">${esc(CO.name)}</div><h1>${t}</h1>`;
 const campPick=()=>`<div class="campbar"><button data-cp="-1" aria-label="Campagne précédente">‹</button><b>Campagne ${campL(CAMP)}</b><button data-cp="1" aria-label="Campagne suivante">›</button></div>`;
 const bindCamp=()=>$$('[data-cp]').forEach(b=>b.onclick=()=>setCAMP(CAMP+ +b.dataset.cp));
@@ -1162,7 +1196,7 @@ function notify(text){toast(text);try{if(navigator.vibrate)navigator.vibrate(120
 const SB_URL='https://pubeyoebhqsmuyfmxfpc.supabase.co',SB_KEY='sb_publishable_XTFXuhtOcRJr6ZCg2um0dA_9yG8Ac6E';
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,lock:async(name,acquireTimeout,fn)=>await fn()}});
 const TO=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
-let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},IVS={},TAS={},EVENTS=[],LOTS={},ANIM={},BATS={},MOUV={},SOINS={},PK=new Map(),chan=null;
+let ME=null,CO=null,ROLE=null,COMPANIES=[],MEMBERS=[],PARCELS={},IVS={},TAS={},EVENTS=[],LOTS={},ANIM={},BATS={},MOUV={},SOINS={},MATS={},ENTS={},PK=new Map(),chan=null;
 const isMgr=()=>ROLE==='owner'||ROLE==='associe';
 const KEY=p=>p.rpg_id||('p:'+p.id);
 const nameOf=uid=>{if(uid===ME?.id)return ME.prenom||'Moi';const m=MEMBERS.find(x=>x.user_id===uid);return m?(m.prenom||'Quelqu\'un'):'Quelqu\'un'};
@@ -1175,7 +1209,7 @@ async function loadCompany(){const c=CO.id;
   MEMBERS=(m.data||[]).map(x=>Object.assign({prenom:'',nom:'',tel:''},pr.find(y=>y.user_id===x.user_id)||{},x)).sort((a,b)=>({owner:0,associe:1,salarie:2}[a.role]-{owner:0,associe:1,salarie:2}[b.role]));
   ROLE=(MEMBERS.find(x=>x.user_id===ME.id)||{}).role;
   PARCELS={};PK=new Map();(p.data||[]).forEach(r=>{PARCELS[r.id]=r;PK.set(KEY(r),r.id)});
-  IVS={};(iv.data||[]).forEach(r=>IVS[r.id]=r);TAS={};(ta.data||[]).forEach(r=>TAS[r.id]=r);EVENTS=e.data||[];await loadElev();subscribe()}
+  IVS={};(iv.data||[]).forEach(r=>IVS[r.id]=r);TAS={};(ta.data||[]).forEach(r=>TAS[r.id]=r);EVENTS=e.data||[];await loadElev();await loadMat();subscribe()}
 function elevRT(D,pl){if(pl.eventType==='DELETE')delete D[pl.old.id];else D[pl.new.id]=pl.new;renderElev();if(!$('#modal').classList.contains('on')){refresh();if(curId)renderSheet()}}
 function subscribe(){if(chan)sb.removeChannel(chan);const f=`company_id=eq.${CO.id}`;
   chan=sb.channel('cw-'+CO.id)
@@ -1188,6 +1222,8 @@ function subscribe(){if(chan)sb.removeChannel(chan);const f=`company_id=eq.${CO.
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_animaux',filter:f},pl=>elevRT(ANIM,pl))
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_batiments',filter:f},pl=>elevRT(BATS,pl))
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_mouv',filter:f},pl=>elevRT(MOUV,pl))
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_materiel',filter:f},pl=>matRT(MATS,pl))
+   .on('postgres_changes',{event:'*',schema:'public',table:'crop_mat_ent',filter:f},pl=>matRT(ENTS,pl))
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_soins',filter:f},pl=>elevRT(SOINS,pl))
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_tas',filter:f},pl=>{if(pl.eventType==='DELETE')delete TAS[pl.old.id];else TAS[pl.new.id]=pl.new;renderTas();if(curId&&!$('#modal').classList.contains('on'))renderSheet()})
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'crop_events',filter:f},pl=>{const e=pl.new;EVENTS.unshift(e);EVENTS=EVENTS.slice(0,30);
@@ -1256,16 +1292,76 @@ async function start0(){LG.classList.add('on');LG.innerHTML='<div style="text-al
   await loadCompany();LG.classList.remove('on');boot();subscribePush()}
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){modal('Nouveau mot de passe',fld('np','Nouveau mot de passe','','password','minlength="8" autofocus'),()=>{sb.auth.updateUser({password:$('#np').value}).then(({error})=>toast(error?error.message:'Mot de passe changé'))})}});
 
+/* ================= parc matériel ================= */
+const MAT_T=[['Tracteur','🚜'],['Moissonneuse','🌾'],['Pulvérisateur','💧'],['Semoir','🌱'],['Épandeur','🟤'],['Outil de travail du sol','⛏️'],['Faucheuse / fenaison','🌿'],['Presse','📦'],['Remorque / benne','🛻'],['Télescopique / chargeur','🏗️'],['Véhicule','🚙'],['Autre','🔧']];
+const ENT_T=['Vidange moteur','Filtres','Vidange boîte / pont','Graissage','Pneus','Courroies','Freins','Révision','Contrôle technique','Contrôle pulvérisateur','Réparation','Autre'];
+const matIco=t=>(MAT_T.find(x=>x[0]===t)||['','🔧'])[1];
+async function loadMat(){MATS={};ENTS={};const c=CO.id;const [m,e]=await Promise.all([sb.from('crop_materiel').select('*').eq('company_id',c),sb.from('crop_mat_ent').select('*').eq('company_id',c).order('date',{ascending:false}).limit(5000)]);
+  (m.data||[]).forEach(r=>MATS[r.id]=r);(e.data||[]).forEach(r=>ENTS[r.id]=r)}
+function matRT(D,pl){if(pl.eventType==='DELETE')delete D[pl.old.id];else D[pl.new.id]=pl.new;if(!$('#modal').classList.contains('on'))refresh()}
+const entsOf=mid=>Object.values(ENTS).filter(e=>e.materiel_id===mid).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(+b.heures||0)-(+a.heures||0));
+function dues(m){const h=num(m.heures);const seen=new Set(),out=[];entsOf(m.id).forEach(e=>{if(seen.has(e.type))return;seen.add(e.type);if(e.prochain_h==null&&!e.prochain_date)return;
+  const rh=e.prochain_h!=null&&h!=null?num(e.prochain_h)-h:null,rd=e.prochain_date?daysB(TODAY,e.prochain_date):null;const late=(rh!=null&&rh<=0)||(rd!=null&&rd<=0),soon=!late&&((rh!=null&&rh<=25)||(rd!=null&&rd<=30));
+  out.push({m,e,rh,rd,late,soon})});return out}
+function dueTxt(d){return [d.rh!=null?(d.rh<=0?`dépassé de ${fmt(-d.rh,0)} h`:`dans ${fmt(d.rh,0)} h`):'',d.rd!=null?(d.rd<=0?`depuis le ${dFr(d.e.prochain_date)}`:`le ${dFr(d.e.prochain_date)}`):''].filter(Boolean).join(' · ')}
+function renderMatPage(){const el=$('#matPage');const ms=Object.values(MATS).sort((a,b)=>(a.type||'').localeCompare(b.type||'','fr')||(a.nom||'').localeCompare(b.nom||'','fr'));
+  const all=ms.flatMap(dues).filter(d=>d.late||d.soon).sort((a,b)=>(b.late-a.late)||((a.rd??999)-(b.rd??999)));const y=String(new Date().getFullYear());
+  const cost=Object.values(ENTS).filter(e=>(e.date||'').startsWith(y)&&MATS[e.materiel_id]).reduce((t,e)=>t+(num(e.cout)||0),0);
+  el.innerHTML=`${head('Matériel')}
+   <div class="kpi"><div><b>${ms.length}</b><span>matériels</span></div><div><b style="${all.some(d=>d.late)?'color:var(--red,#c0392b)':''}">${all.length}</b><span>entretiens à prévoir</span></div><div><b>${fmt(cost,0)} €</b><span>entretien ${y}</span></div></div>
+   <div class="acts" style="margin:0 0 4px">${isMgr()?'<button class="pri" id="mAdd">+ Ajouter un matériel</button>':''}${Object.keys(ENTS).length?'<button id="mCsv">📋 Carnet d\'entretien (CSV)</button>':''}</div>
+   ${all.length?`<div class="sec">À prévoir</div><div class="day">${all.map(d=>`<div class="job" data-mt="${d.m.id}"><div style="flex:1"><div class="t" style="font-size:14.5px">${d.late?'🔴':'🟠'} ${esc(d.e.type)} · ${esc(d.m.nom)}</div><div class="d">${dueTxt(d)}</div></div></div>`).join('')}</div>`:''}
+   <div class="sec">Parc (${ms.length})</div>
+   ${ms.map(m=>{const ds=dues(m);const late=ds.some(d=>d.late),soon=ds.some(d=>d.soon);const le=entsOf(m.id)[0];return`<button class="row" data-mt="${m.id}"><span style="font-size:22px;width:30px;text-align:center">${matIco(m.type)}</span><div style="flex:1"><div class="t">${esc(m.nom)}${late?' 🔴':soon?' 🟠':''}</div><div class="d">${[m.type,[m.marque,m.modele].filter(Boolean).join(' '),m.heures!=null?fmt(+m.heures,0)+' h':'',le?'dernier entretien '+dFr(le.date):''].filter(Boolean).map(esc).join(' · ')}</div></div></button>`}).join('')||'<div class="meta">Ajoutez vos tracteurs, outils et véhicules pour suivre les heures, les entretiens et leurs coûts.</div>'}`;
+  const a=$('#mAdd');if(a)a.onclick=()=>matForm();const c=$('#mCsv');if(c)c.onclick=matCSV;$$('#matPage [data-mt]').forEach(b=>b.onclick=()=>matModal(b.dataset.mt))}
+function matModal(id){const m=MATS[id];if(!m)return;const es=entsOf(id);const tot=es.reduce((t,e)=>t+(num(e.cout)||0),0);const ds=dues(m);
+  modal(`${matIco(m.type)} ${m.nom}`,`<p class="meta" style="margin-top:-6px">${[m.type,[m.marque,m.modele].filter(Boolean).join(' '),m.annee,m.immat].filter(Boolean).map(esc).join(' · ')}</p>
+   <div class="kpi"><div><b>${m.heures!=null?fmt(+m.heures,0):'—'}</b><span>heures compteur</span></div><div><b>${es.length}</b><span>entretiens</span></div><div><b>${fmt(tot,0)} €</b><span>coût total</span></div></div>
+   <div class="acts" style="margin-top:0"><button class="pri" id="mEnt">+ Entretien</button><button id="mH">⏱️ Mettre à jour les heures</button>${isMgr()?'<button id="mEdit">Modifier</button>':''}</div>
+   ${ds.length?`<div class="sec">Prochains entretiens</div><div class="day">${ds.map(d=>`<div class="job"><div style="flex:1"><div class="t" style="font-size:14.5px">${d.late?'🔴':d.soon?'🟠':'🟢'} ${esc(d.e.type)}</div><div class="d">${dueTxt(d)}</div></div></div>`).join('')}</div>`:''}
+   <div class="sec">Carnet d'entretien</div><div class="day">${es.map(e=>`<div class="job" data-en="${e.id}"><div style="flex:1"><div class="t" style="font-size:14.5px">🔧 ${esc(e.type)}</div><div class="d">${[e.heures!=null?fmt(+e.heures,0)+' h':'',num(e.cout)?eur(num(e.cout)):'',e.note].filter(Boolean).map(esc).join(' · ')||'—'}</div></div><span class="meta">${dFr(e.date)}</span></div>`).join('')||'<div class="meta">Aucun entretien enregistré.</div>'}</div>
+   ${m.note?`<p class="meta" style="margin-top:10px">${esc(m.note)}</p>`:''}`);
+  $('#mEnt').onclick=()=>entForm(id);$('#mH').onclick=()=>hoursForm(id);const e=$('#mEdit');if(e)e.onclick=()=>matForm(id);$$('#mbox [data-en]').forEach(r=>r.onclick=()=>entForm(id,r.dataset.en))}
+function matForm(id){const m=id?MATS[id]:null;const back=()=>setTimeout(()=>m?matModal(id):renderMatPage(),30);
+  modal(m?'Modifier le matériel':'Nouveau matériel',`${fld('mN','Nom',m?m.nom:'','text','placeholder="ex. Fendt 724, Semoir Kuhn" autofocus')}
+   <label class="fld"><span>Type</span><select id="mT">${MAT_T.map(t=>`<option ${m&&m.type===t[0]?'selected':''}>${t[0]}</option>`).join('')}</select></label>
+   <div class="two">${fld('mMa','Marque',m?m.marque||'':'')}${fld('mMo','Modèle',m?m.modele||'':'')}</div>
+   <div class="two">${fld('mA','Année',m?m.annee||'':'','text','inputmode="numeric"')}${fld('mI','Immatriculation / n° de série',m?m.immat||'':'')}</div>
+   <div class="two">${fld('mHr','Heures compteur',m&&m.heures!=null?m.heures:'','text','inputmode="decimal"')}${fld('mC','Coût horaire (€/h)',m&&m.cout_h!=null?m.cout_h:'','text','inputmode="decimal" placeholder="facultatif"')}</div>
+   ${fld('mNo','Note',m?m.note||'':'')}
+   ${m?'<div class="acts" style="margin-top:0"><button class="warn" id="mDel">Supprimer ce matériel</button></div>':''}`,async()=>{const nom=$('#mN').value.trim();if(!nom){toast('Donnez un nom au matériel');return false}
+    const row={nom,type:$('#mT').value,marque:$('#mMa').value.trim(),modele:$('#mMo').value.trim(),annee:parseInt($('#mA').value)||null,immat:$('#mI').value.trim(),heures:num($('#mHr').value),cout_h:num($('#mC').value),note:$('#mNo').value.trim()};
+    if(m){Object.assign(m,row);db(sb.from('crop_materiel').update(row).eq('id',m.id));back();refresh();return}
+    const {data,error}=await sb.from('crop_materiel').insert(Object.assign({company_id:CO.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}MATS[data.id]=data;refresh();toast('Matériel ajouté')},'Enregistrer',m?back:null);
+  const d=$('#mDel');if(d)d.onclick=()=>confirmBox(`Supprimer « ${m.nom} » ?`,()=>{delete MATS[m.id];Object.values(ENTS).forEach(e=>{if(e.materiel_id===m.id)delete ENTS[e.id]});refresh();db(sb.from('crop_materiel').delete().eq('id',m.id))},'Son carnet d\'entretien sera aussi supprimé.')}
+function hoursForm(id){const m=MATS[id];const back=()=>setTimeout(()=>matModal(id),30);
+  modal(`Heures · ${m.nom}`,fld('hH','Heures compteur actuelles',m.heures!=null?m.heures:'','text','inputmode="decimal" autofocus'),async()=>{const h=num($('#hH').value);if(h==null){toast('Indiquez les heures');return false}
+    m.heures=h;const {error}=await sb.from('crop_materiel').update({heures:h}).eq('id',id);if(error){toast('Erreur : '+error.message);return false}refresh();back()},'Enregistrer',back)}
+function entForm(mid,eid){const m=MATS[mid];const e=eid?ENTS[eid]:null;const back=()=>setTimeout(()=>matModal(mid),30);
+  modal(`${e?'Entretien':'Nouvel entretien'} · ${m.nom}`,`<div class="two">${fld('eD','Date',e?e.date:TODAY,'date')}<label class="fld"><span>Type</span><select id="eT">${ENT_T.map(t=>`<option ${e&&e.type===t?'selected':''}>${t}</option>`).join('')}</select></label></div>
+   <div class="two">${fld('eH','Heures compteur',e?(e.heures??''):(m.heures??''),'text','inputmode="decimal"')}${fld('eC','Coût (€)',e?(e.cout??''):'','text','inputmode="decimal" placeholder="pièces + main-d\'œuvre"')}</div>
+   ${fld('eN','Détail',e?e.note||'':'','text','placeholder="ex. huile 15W40 18 L, filtre à air"')}
+   <div class="sec" style="margin-top:2px">Prochain entretien (rappel)</div>
+   <div class="two">${fld('ePh','Dans (heures)',e&&e.prochain_h!=null&&e.heures!=null?(+e.prochain_h-+e.heures):'','text','inputmode="decimal" placeholder="ex. 500"')}${fld('ePd','Ou à la date',e?e.prochain_date||'':'','date')}</div>
+   ${e?'<div class="acts" style="margin-top:0"><button class="warn" id="eDel">Supprimer</button></div>':''}`,async()=>{const h=num($('#eH').value),ph=num($('#ePh').value);
+    const row={date:$('#eD').value||TODAY,type:$('#eT').value,heures:h,cout:num($('#eC').value),note:$('#eN').value.trim(),prochain_h:ph!=null&&h!=null?h+ph:null,prochain_date:$('#ePd').value||null};
+    if(e){Object.assign(e,row);db(sb.from('crop_mat_ent').update(row).eq('id',e.id))}
+    else{const {data,error}=await sb.from('crop_mat_ent').insert(Object.assign({company_id:CO.id,materiel_id:mid,done_by:ME.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}ENTS[data.id]=data;toast('Entretien enregistré')}
+    if(h!=null&&(m.heures==null||h>+m.heures)){m.heures=h;db(sb.from('crop_materiel').update({heures:h}).eq('id',mid))}refresh();back()},'Enregistrer',back);
+  const d=$('#eDel');if(d)d.onclick=()=>{delete ENTS[e.id];db(sb.from('crop_mat_ent').delete().eq('id',e.id));refresh();matModal(mid)}}
+function matCSV(){const rows=[['Date','Matériel','Type de matériel','Entretien','Heures','Coût (€)','Détail','Prochain (heures)','Prochain (date)']];
+  Object.values(ENTS).filter(e=>MATS[e.materiel_id]).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(e=>{const m=MATS[e.materiel_id];rows.push([dFr(e.date),m.nom,m.type||'',e.type,e.heures??'',e.cout??'',e.note||'',e.prochain_h??'',e.prochain_date?dFr(e.prochain_date):''])});
+  csv('carnet-entretien-'+(CO.name||'materiel'),rows)}
 /* ================= navigation & démarrage ================= */
 function legend(){const el=$('#legend');const c={};Object.values(PARCELS).forEach(p=>{const k=cultOf(p)||'À définir';c[k]=(c[k]||0)+(+p.surface||0)});const ks=Object.keys(c).sort((a,b)=>c[b]-c[a]);
   el.style.display=ks.length?'block':'none';el.innerHTML=`<div class="lgh">${campL(CAMP)}</div>`+ks.slice(0,8).map(k=>`<div><i style="background:${cultCol(k)||'#fff'};border:1px solid #0003"></i>${esc(k)} · ${fmt(c[k],1)} ha</div>`).join('')}
 function show(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(v==='map')setTimeout(()=>map.invalidateSize(),50);if(v==='map'&&selMode)selbar();else $('#selbar').classList.remove('on');refresh()}
-const ICON={map:'<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.6 3.5 5.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',bilan:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',elev:'<path d="M5 10c0-3 2-5 4-5h6c2 0 4 2 4 5v5c0 2-1.5 4-3.5 4h-7C6.5 19 5 17 5 15z"/><path d="M5 9 2.5 7.5M19 9l2.5-1.5M9.5 12h.01M14.5 12h.01M10 16h4"/>'};
+const ICON={mat:'<circle cx="7" cy="16.5" r="3.5"/><circle cx="18" cy="17.5" r="2.2"/><path d="M3.5 14V7h5.5l2 6.5M11 12.5h6.5a2 2 0 0 1 2 2V16M15 12.5V8.5M10.5 17h5.3"/>',map:'<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.6 3.5 5.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',bilan:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',elev:'<path d="M5 10c0-3 2-5 4-5h6c2 0 4 2 4 5v5c0 2-1.5 4-3.5 4h-7C6.5 19 5 17 5 15z"/><path d="M5 9 2.5 7.5M19 9l2.5-1.5M9.5 12h.01M14.5 12h.01M10 16h4"/>'};
 function redraw(){vec.clearLayers();feats.clear();lastKey='';Object.values(PARCELS).forEach(p=>p.geo&&addFeature(KEY(p),p.geo,{surf_parc:p.surface}));restyle();renderTas();renderElev();legend();loadRPG()}
 let booted=false;
 function boot(){closeSheet();setSel(false);placeTas=null;stopDraw();
-  const EL=ELEV()?[['elev','Élevage','elev']]:[];const TB=isMgr()?[['map','Carte','map'],['plan','Planning','plan'],...EL,['bilan','Bilan','bilan'],['team','Équipe','team']]:[['map','Carte','map'],['plan','Mes tâches','list'],...EL,['team','Profil','me']];
+  const EL=ELEV()?[['elev','Élevage','elev']]:[];const TB=isMgr()?[['map','Carte','map'],['plan','Planning','plan'],...EL,['mat','Matériel','mat'],['bilan','Bilan','bilan'],['team','Équipe','team']]:[['map','Carte','map'],['plan','Mes tâches','list'],...EL,['mat','Matériel','mat'],['team','Profil','me']];
   $('#tabs').innerHTML=TB.map(([v,l,i],k)=>`<button data-v="${v}" class="${k===0?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICON[i]}</svg>${l}</button>`).join('');
   $$('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
   $('#selBtn').style.display=isMgr()?'grid':'none';$('#searchWrap').style.visibility=isMgr()?'visible':'hidden';
