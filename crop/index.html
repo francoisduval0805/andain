@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f6f6f3">
+<meta name="theme-color" content="#F4F6F1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>CropWork Pro</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>
 /* VOICE  : outil de travail sobre, comme une appli native bien finie
    IDEA   : une page de carnet propre posée sur la photo aérienne
@@ -311,6 +313,100 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 #elevPage .row{cursor:pointer}#elevPage .job[data-an]{cursor:pointer}
 .tbl tr[data-an]{cursor:pointer}
 @media (max-width:899px){.tabs{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}}
+/* ==== Design B · Agronome : vert forêt, terracotta, titres serif, cartes douces ==== */
+:root{--bg:#F4F6F1;--card:#fff;--ink:#17251C;--mute:#66756B;--line:#E3E8DF;--soft:#EAF1E6;--red:#B4492A;
+--green:#1E5B3A;--green2:#2C7350;--terra:#D9653B;--terra-bg:#FBE9E1;--r:18px;
+--font:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;--serif:Fraunces,Georgia,"Times New Roman",serif;
+--sh:0 1px 0 #E3E8DF,0 10px 26px -16px #1B3A2640}
+body{background:#E7ECE4;font-weight:500}
+h1,h2,h3,.page h1,.sh-head h2,.mbox h3,.login h1{font-family:var(--serif);font-weight:500;letter-spacing:-.01em}
+.page h1{font-size:34px}
+:focus-visible{outline-color:var(--green)}
+.meta,.row .d,.iv .d,.ivrow .d,.job .d{color:var(--mute)}
+/* cartes : plus de filets, une ombre douce */
+.iv,.row,.box,.mach,.day,.wk,.kpi,.sum,.tbl,.facts,.calc,.tgrid button,.types button,.seasons button,.filters button,.acts button,.empty button,.chip,.week button,.share .acts a,.big a,.big button{border-color:transparent;box-shadow:var(--sh)}
+.iv,.row,.box,.mach,.day,.wk,.kpi,.sum,.tbl{border-radius:20px}
+.facts{background:var(--soft)}
+.kpi b,.sum b,.facts b{font-family:var(--serif);font-weight:500;letter-spacing:-.01em}
+.kpi b{font-size:24px}.kpi.k4 b{font-size:19px}
+.kpi div,.sum div{border-color:var(--line)}
+.day.today{box-shadow:0 0 0 2px var(--green),var(--sh)}
+.mi{background:var(--soft);color:var(--green);border-radius:15px}
+.ic{background:var(--soft)}
+/* boutons */
+.btn,.cta,.big button.pri,.acts .pri,.okb{background:var(--green);color:#fff}
+.btn{border-radius:16px;font-weight:700}
+.btn.alt{background:var(--soft);color:var(--green)}
+.cta{border-radius:16px;font-weight:700;box-shadow:0 10px 24px -10px #1E5B3A99}
+.big button,.big a{border-radius:16px;font-weight:700}
+.big button.pri{border-color:var(--green)}
+.acts button,.empty button,.share .acts a{border-radius:14px;font-weight:600}
+.acts .pri{border-color:var(--green)}
+.acts .warn{color:var(--red)}
+.seasons button.on,.filters button.on{background:var(--green);border-color:var(--green);color:#fff}
+.filters button,.seasons button{border-radius:999px}
+.chip.on,.types button.on{border-color:var(--green);box-shadow:inset 0 0 0 1.5px var(--green)}
+.plan .add{border-color:var(--green);color:var(--green);border-radius:12px}
+.seg{background:var(--soft);border-radius:14px}.seg button{border-radius:11px}.seg button.on{color:var(--green)}
+.sw.on{background:var(--green)}
+.campbar{background:var(--soft);border-radius:14px}.campbar b{font-family:var(--serif);font-weight:500;font-size:15px}
+/* champs de saisie */
+.fld input,.fld select,.fld textarea,.inl input,.inl select,.crop select,.prow input,.prow select,.link{border-radius:14px;border-color:var(--line)}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--green);outline:0;box-shadow:0 0 0 3px #1E5B3A22}
+/* carte */
+.search input{border-radius:16px;height:46px;box-shadow:0 1px 0 #0000000d,0 8px 22px -10px #1B3A2659}
+.fab{border-radius:16px;width:46px;height:46px;box-shadow:0 1px 0 #0000000d,0 8px 22px -10px #1B3A2659;color:var(--ink)}
+.fab.on{background:var(--green);color:#fff}
+.fab.terra{color:var(--terra)}
+.legend{border-radius:16px;padding:9px 12px;font-weight:600;box-shadow:0 8px 22px -10px #1B3A2659}
+.lbl{font:700 11.5px var(--font)}
+.hint{background:#17251Ce6;border-radius:14px;font-weight:600}
+.selbar{background:#17251Cf2;border-radius:20px}
+.selbar button{border-radius:12px}
+.selbar button.w{color:var(--green)}
+.sheet{border-radius:26px 26px 0 0;box-shadow:0 -12px 40px #1B3A2633}
+.sh-head h2{font-size:26px}
+.x{background:var(--soft);color:var(--green)}
+.grab span{background:#CFD8CB}
+/* onglets */
+.tabs{background:#fffffff5;border-top-color:var(--line)}
+.tabs button{color:#8C988F;font-weight:600;position:relative}
+.tabs button.on{color:var(--green)}
+.tabs button.on::after{content:"";position:absolute;bottom:5px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--terra)}
+/* fenêtres */
+.modal{background:#0F1F1566}
+.mbox{border-radius:26px 26px 0 0}
+.mbox h3{font-size:23px}
+.toast{background:#17251Cf0;border-radius:14px;font-weight:600}
+.warnbox{background:var(--terra-bg);border-color:#F1C9B7;color:#7A3420;border-radius:14px}
+.late{color:var(--red)}
+.ivrow.prevue .t::after{color:var(--terra)}
+.login>div{background:#ffffffF0;border-radius:28px}
+.login h1{font-size:32px}
+.brand{color:var(--green)}
+.day h4{font-family:var(--serif);font-weight:500;font-size:15px}
+.sec,.month{color:var(--mute);font-weight:700}
+@media (min-width:900px){
+ .tabs{background:#fff}
+ .tabs button{border-radius:16px}
+ .tabs button.on{background:var(--soft)}
+ .tabs button.on::after{display:none}
+ .sheet{border-radius:26px}
+ .mbox{border-radius:26px}
+}
+/* sélection multiple des animaux */
+.aselb{margin-left:auto;font:700 13px var(--font);color:var(--green);padding:5px 12px;border-radius:99px;background:var(--soft)}
+.aselbar{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#17251C;color:#fff;border-radius:18px;padding:9px 10px 9px 14px;margin:0 0 8px;box-shadow:0 10px 24px -12px #0008}
+.aselbar span{flex:1 1 100%;font-size:13.5px;font-weight:700}
+.aselbar button{background:#ffffff1f;color:#fff;border-radius:12px;padding:8px 11px;font-size:13px;font-weight:700}
+.aselbar .warn{background:#B4492A}
+.ack{width:26px;height:26px;border-radius:50%;border:2px solid #CFD8CB;display:grid;place-items:center;flex:none;font-size:14px;font-weight:800;color:#fff;background:#fff}
+#aSans .job{cursor:pointer}#aSans .job.asel{background:var(--soft);border-radius:12px}
+#aSans .job.asel .ack{background:var(--green);border-color:var(--green)}
+/* outil découper / dessiner */
+.cutlbl{background:#fff;color:var(--green);border:0;border-radius:99px;padding:3px 10px;font:800 13px var(--font);box-shadow:0 2px 8px #0004;white-space:nowrap}
+.cutlbl::before{display:none}
+.selbar .ok{background:#fff;color:var(--green)}
 </style>
 </head>
 <body>
@@ -330,6 +426,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
       <button class="fab" id="layerBtn" aria-label="Changer de fond satellite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
       <button class="fab" id="namesBtn" aria-label="Afficher ou masquer les noms des villes et lieux" title="Noms des lieux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 9 5l5 14M6 14h6M15 11c0-1.7 1.3-3 3-3s3 1.3 3 3v8M21 15c-1 0-3-.5-4.5.5S15 19 17.5 19c2 0 3.5-1.5 3.5-3"/></svg></button>
       <button class="fab" id="selBtn" aria-label="Sélectionner plusieurs parcelles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></button>
+      <button class="fab terra" id="drawBtn" aria-label="Dessiner une parcelle" title="Dessiner une parcelle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 19H4l2-12 9-3" stroke-dasharray="2.5 3"/><path d="M13.5 20.5H11v-2.5l7-7 2.5 2.5z"/><path d="m16.5 13 2.5 2.5"/></svg></button>
       <button class="fab" id="fitBtn" aria-label="Recentrer sur mes parcelles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
     </div>
     <div class="legend" id="legend"></div>
@@ -363,6 +460,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+var CUTP=new Set(),TOOL=null,ASEL=new Set(),ASEL_ON=false;
 {
 /* ================= utilitaires ================= */
 const $=s=>document.querySelector(s);
@@ -508,9 +606,9 @@ const restyle=()=>feats.forEach((f,id)=>f.layer.setStyle(styleFor(id)));
 function setLabel(id){const f=feats.get(id);if(!f)return;const p=rec(id);f.layer.unbindTooltip();
   if(p){const pv=ivsOf(p).filter(i=>i.status==='prevue').length;f.layer.bindTooltip(esc(p.nom)+(pv?` · ${pv} prévue${pv>1?'s':''}`:''),{permanent:true,direction:'center',className:'lbl'})}}
 const relabel=()=>feats.forEach((f,id)=>setLabel(id));
-function addFeature(id,geo,props){if(feats.has(id))return;
+function addFeature(id,geo,props){if(feats.has(id))return;if(CUTP.has(id)&&!PK.has(id))return;
   const layer=L.geoJSON({type:'Feature',geometry:geo,properties:{}},{style:()=>styleFor(id)});
-  layer.on('click',e=>{L.DomEvent.stop(e);if(drawBat)return addPt(e.latlng);if(placeTas)return askTas(e.latlng);if(selMode&&isMgr())return toggleSel(id);openSheet(id)});
+  layer.on('click',e=>{L.DomEvent.stop(e);if(TOOL)return toolPt(e.latlng);if(drawBat)return addPt(e.latlng);if(placeTas)return askTas(e.latlng);if(selMode&&isMgr())return toggleSel(id);openSheet(id)});
   feats.set(id,{layer,geo,props:props||{}});layer.addTo(vec);setLabel(id)}
 function swapIfNeeded(fc){const c=map.getCenter();const f0=fc.features[0];if(!f0)return;let p=f0.geometry.coordinates;while(typeof p[0]!=='number')p=p[0];
   if(Math.abs(p[0]-c.lat)<1&&Math.abs(p[1]-c.lng)<1&&Math.abs(p[0]-c.lng)>1){const sw=a=>typeof a[0]==='number'?[a[1],a[0]]:a.map(sw);fc.features.forEach(f=>f.geometry.coordinates=sw(f.geometry.coordinates))}}
@@ -521,9 +619,9 @@ async function loadRPG(){if(!isMgr())return;
   try{const r=await fetch(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=RPG.LATEST:parcelles_graphiques&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326&COUNT=1500&BBOX=${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()},urn:ogc:def:crs:EPSG::4326`);
     if(r.ok){const j=await r.json();if(j.features){swapIfNeeded(j);j.features.forEach(f=>{const pr=f.properties||{};addFeature(String(pr.id_parcel??f.id),f.geometry,pr)});ok=true}}}catch(e){}
   loading=false;if(!ok){lastKey='';hint('Parcelles non chargées : vérifiez la connexion');return}hint()}
-function hint(t){const h=$('#hint');if(placeTas)t='Touchez la carte à l\'endroit du tas';if(drawBat)t='Touchez chaque coin du bâtiment, puis Terminer';h.style.display=t?'block':'none';h.textContent=t||''}
+function hint(t){const h=$('#hint');if(TOOL)t='';if(placeTas)t='Touchez la carte à l\'endroit du tas';if(drawBat)t='Touchez chaque coin du bâtiment, puis Terminer';h.style.display=t?'block':'none';h.textContent=t||''}
 map.on('moveend',()=>{clearTimeout(loadRPG.t);loadRPG.t=setTimeout(loadRPG,250)});
-map.on('click',e=>{if(drawBat)return addPt(e.latlng);if(placeTas)return askTas(e.latlng);if(!selMode)closeSheet()});
+map.on('click',e=>{if(TOOL)return toolPt(e.latlng);if(drawBat)return addPt(e.latlng);if(placeTas)return askTas(e.latlng);if(!selMode)closeSheet()});
 const surfOf=id=>{const p=rec(id);if(p)return+p.surface||0;const f=feats.get(id);return f?+f.props.surf_parc||0:0};
 $('#fitBtn').onclick=()=>{const g=L.featureGroup();feats.forEach((f,id)=>{if(rec(id))g.addLayer(L.geoJSON(f.geo))});if(g.getLayers().length)map.fitBounds(g.getBounds().pad(.2),{maxZoom:17});else toast('Aucune parcelle pour l\'instant')};
 
@@ -664,7 +762,8 @@ function bilan(p,c=CAMP){const iv=ivsOf(p,c).filter(i=>i.status==='faite');const
 function renderSheet(){if(!curId)return;const key=curId,p=rec(key),f=feats.get(key),pr=f?f.props:{};const mgr=isMgr();
   $('#rename').style.display=p&&mgr?'grid':'none';
   if(!p){if(!mgr)return closeSheet();$('#pName').textContent='Parcelle du registre';$('#pMeta').textContent=`${fmt(+pr.surf_parc||0,2)} ha${rpgCult(pr)?' · '+rpgCult(pr):''}`;
-    $('#shBody').innerHTML=`<div class="empty"><b>Pas encore dans vos parcelles</b><br>Ajoutez-la pour suivre ses cultures et ses interventions.<br><button id="adC">Ajouter à mes parcelles</button><button id="adI">Ajouter et saisir une intervention</button></div>`;
+    $('#shBody').innerHTML=`<div class="empty"><b>Pas encore dans vos parcelles</b><br>Ajoutez-la pour suivre ses cultures et ses interventions.<br><button id="adC">Ajouter à mes parcelles</button><button id="adI">Ajouter et saisir une intervention</button><button id="adX">✂ Découper cette parcelle</button></div>`;
+    $('#adX').onclick=()=>startTool('cut',key);
     $('#adC').onclick=async()=>{await newParcel(key);renderSheet();refresh()};
     $('#adI').onclick=async()=>{const q=await newParcel(key);if(q){renderSheet();newIv([q])}};return}
   const cp=campOf(p),cu=cultOf(p),prev=cultOf(p,CAMP-1),b=bilan(p);const list=ivsOf(p).sort(sortIv);
@@ -685,13 +784,13 @@ function renderSheet(){if(!curId)return;const key=curId,p=rec(key),f=feats.get(k
      <div class="acts" style="margin-bottom:6px"><button id="pTas">+ Poser un tas sur la carte</button></div>`})()}
    ${elevSheetHTML(p)}
    ${mgr?`<label class="fld" style="margin-top:14px"><span>Notes sur la parcelle</span><textarea id="pNote" placeholder="Accès, particularités, analyses de sol…">${esc(p.note||'')}</textarea></label>`:p.note?`<div class="sec">Notes</div><div class="box">${esc(p.note)}</div>`:''}
-   <div class="acts"><a class="btn alt" style="height:auto;padding:8px 12px;font-size:14px;border-radius:10px;text-decoration:none" href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a>${mgr?'<button id="pHist">Historique toutes campagnes</button><button class="warn" id="pDel">Retirer la parcelle</button>':''}</div>`;
+   <div class="acts"><a class="btn alt" style="height:auto;padding:8px 12px;font-size:14px;border-radius:10px;text-decoration:none" href="${itin(p.geo)}" target="_blank" rel="noopener">Itinéraire</a>${mgr?'<button id="pCut">✂ Découper</button><button id="pHist">Historique toutes campagnes</button><button class="warn" id="pDel">Retirer la parcelle</button>':''}</div>`;
   $('#cPrev').onclick=()=>setCAMP(CAMP-1);$('#cNext').onclick=()=>setCAMP(CAMP+1);
   $('#pAdd').onclick=()=>newIv([p]);
   bindRows('#shBody');bindElevSheet(p);const pt=$('#pTas');if(pt)pt.onclick=()=>startTas(p);$$('#shBody [data-t]').forEach(b=>b.onclick=()=>editTas(b.dataset.t));
   if(mgr){$('#pCult').onchange=e=>setCamp(p,CAMP,{cult:e.target.value||undefined});$('#pVar').onchange=e=>setCamp(p,CAMP,{var:e.target.value.trim()||undefined});
     $('#pNote').onchange=e=>updP(p,{note:e.target.value});
-    $('#pHist').onclick=()=>histModal(p);
+    $('#pHist').onclick=()=>histModal(p);$('#pCut').onclick=()=>startTool('cut',key);
     $('#pDel').onclick=()=>confirmBox(`Retirer « ${p.nom} » ?`,()=>{delete PARCELS[p.id];PK.delete(key);Object.values(IVS).forEach(i=>{if(i.parcel_id===p.id)delete IVS[i.id]});setLabel(key);closeSheet();restyle();refresh();db(sb.from('crop_parcels').delete().eq('id',p.id))},'Toutes ses interventions, toutes campagnes, seront supprimées pour tout le monde.')}}
 function ivRow(iv,showParcel){const t=typeOf(iv.type);const p=PARCELS[iv.parcel_id];const ws=(iv.team||[]).map(id=>MEMBERS.find(m=>m.user_id===id)).filter(Boolean);const late=iv.status==='prevue'&&iv.date&&iv.date<TODAY;
   return`<div class="ivrow ${iv.status}" role="button" tabindex="0" data-iv="${iv.id}"><span class="ti" style="background:${t.c}">${ICO(iv.type,17)}</span><div><div class="t">${esc(ivTitle(iv))}${showParcel&&p?` · <span style="font-weight:500">${esc(p.nom)}</span>`:''}</div><div class="d">${summary(iv)?esc(summary(iv)):'&nbsp;'}</div></div>
@@ -769,9 +868,87 @@ function renderElev(){batLayer.clearLayers();elevLayer.clearLayers();if(!ELEV())
   Object.entries(byP).forEach(([pid,ms])=>{const p=PARCELS[pid];if(!p.geo)return;const c=centerOf(p.geo);
     const html=ms.map(m=>{const l=LOTS[m.lot_id];return`<span style="background:${l.couleur||'#8c4a2f'}">${ESP_ICO[l.espece]||'🐾'} ${nbOf(m)}</span>`}).join('');
     L.marker(c,{icon:L.divIcon({className:'',html:`<div class="elb">${html}</div>`,iconSize:[10,10],iconAnchor:[-14,26]}),interactive:false}).addTo(elevLayer)})}
+
+/* ================= découper / dessiner une parcelle ================= */
+function rebuildCut(){CUTP=new Set(Object.values(PARCELS).map(p=>p.camp&&p.camp.cut).filter(Boolean))}
+function hideCut(){CUTP.forEach(k=>{if(!PK.has(k)){const f=feats.get(k);if(f){vec.removeLayer(f.layer);feats.delete(k)}}})}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function areaG(g){if(!g)return 0;if(g.type==='Polygon')return areaM2(g);if(g.type==='MultiPolygon')return g.coordinates.reduce((a,c)=>a+areaM2({coordinates:c}),0);return 0}
+const haOf=g=>+(areaG(g)/10000).toFixed(2);
+function projF(lat0){const kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;return{f:p=>[p[0]*kx,p[1]*ky],b:q=>[+(q[0]/kx).toFixed(7),+(q[1]/ky).toFixed(7)]}}
+function segX(a,b,c,d){const r=[b[0]-a[0],b[1]-a[1]],q=[d[0]-c[0],d[1]-c[1]],den=r[0]*q[1]-r[1]*q[0];if(Math.abs(den)<1e-9)return null;
+  const w=[c[0]-a[0],c[1]-a[1]],t=(w[0]*q[1]-w[1]*q[0])/den,u=(w[0]*r[1]-w[1]*r[0])/den;if(t<0||t>1||u<0||u>1)return null;return{t,u,p:[a[0]+t*r[0],a[1]+t*r[1]]}}
+/* coupe un anneau (projeté, fermé) par une ligne (projetée) : 2 anneaux ou null */
+function cutRing(ring,line){const R=ring.slice(0,-1),n=R.length,hits=[];
+  for(let k=0;k<line.length-1;k++)for(let i=0;i<n;i++){const x=segX(line[k],line[k+1],R[i],R[(i+1)%n]);if(x)hits.push({pos:k+x.t,e:i,u:x.u,p:x.p})}
+  hits.sort((a,b)=>a.pos-b.pos);const H=[];hits.forEach(h=>{if(!H.length||Math.hypot(h.p[0]-H[H.length-1].p[0],h.p[1]-H[H.length-1].p[1])>.05)H.push(h)});
+  if(H.length!==2||H[0].e===H[1].e)return{err:H.length<2?'Le trait doit traverser la parcelle d\'un bord à l\'autre : posez le premier et le dernier point en dehors.':H.length>2?'Le trait coupe la parcelle plusieurs fois : faites un trait plus simple.':'Le trait doit relier deux bords différents.'};
+  const [h1,h2]=H,mid=[];for(let v=Math.ceil(h1.pos);v<=Math.floor(h2.pos);v++)if(v>h1.pos&&v<h2.pos)mid.push(line[v]);
+  const walk=(s,e)=>{const o=[];let k=s%n;for(let g=0;g<=n;g++){o.push(R[k]);if(k===e)break;k=(k+1)%n}return o};
+  const A=[h1.p,...walk(h1.e+1,h2.e),h2.p,...mid.slice().reverse()];A.push(A[0]);
+  const B=[h2.p,...walk(h2.e+1,h1.e),h1.p,...mid];B.push(B[0]);return{A,B}}
+function splitGeo(geo,pts){const parts=geo.type==='Polygon'?[geo.coordinates]:geo.type==='MultiPolygon'?geo.coordinates:[];if(!parts.length)return{err:'Forme de parcelle non prise en charge'};
+  let c0=parts[0][0][0];const P=projF(c0[1]);let line=pts.map(ll=>P.f([ll.lng,ll.lat]));
+  const ext=(a,b)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[b[0]+(b[0]-a[0])/d*12,b[1]+(b[1]-a[1])/d*12]};
+  line=[ext(line[1],line[0]),...line.slice(1,-1),ext(line[line.length-2],line[line.length-1])];if(pts.length===2)line=[line[0],line[1]];
+  let err='Le trait ne traverse pas la parcelle';
+  for(let i=0;i<parts.length;i++){const r=cutRing(parts[i][0].map(P.f),line);if(r.err){err=r.err;continue}
+    const back=x=>x.map(P.b),A={type:'Polygon',coordinates:[back(r.A)]},rest=parts.filter((_,j)=>j!==i).map(pp=>[pp[0]]),Bp=[[back(r.B)],...rest];
+    const B=Bp.length>1?{type:'MultiPolygon',coordinates:Bp}:{type:'Polygon',coordinates:Bp[0]};
+    if(areaG(A)<50||areaG(B)<50)return{err:'Un des morceaux est trop petit'};
+    return areaG(A)>=areaG(B)?{A,B}:{A:B,B:A}}
+  return{err}}
+function startTool(mode,key){if(!isMgr())return;if(!$('#v-map').classList.contains('on'))show('map');closeSheet(true);setSel(false);stopDraw();
+  const f=key&&feats.get(key);if(mode==='cut'&&!f)return toast('Parcelle introuvable sur la carte');
+  TOOL={mode,key,pts:[],lay:L.layerGroup().addTo(map),res:null};
+  if(f){L.geoJSON(f.geo,{style:{color:'#fff',weight:4,fillColor:'#1E5B3A',fillOpacity:.35}}).addTo(TOOL.lay);map.fitBounds(L.geoJSON(f.geo).getBounds().pad(.25),{maxZoom:18})}
+  else if(map.getZoom()<15)toast('Zoomez sur la zone à dessiner');
+  hint();toolDraw()}
+function stopTool(){if(TOOL){map.removeLayer(TOOL.lay);TOOL=null}$('#selbar').classList.remove('on');restyle();hint()}
+function toolPt(ll){TOOL.pts.push(ll);toolDraw()}
+function toolDraw(){const T=TOOL,b=$('#selbar');if(!T)return;T.lay.eachLayer(l=>{if(l._tmp)T.lay.removeLayer(l)});const add=l=>{l._tmp=1;l.addTo(T.lay);return l};
+  let lab='';T.res=null;
+  if(T.mode==='cut'){const f=feats.get(T.key);
+    if(T.pts.length>=2){const r=splitGeo(f.geo,T.pts);
+      if(r.err)lab=r.err;else{T.res=r;const S0=(rec(T.key)&&+rec(T.key).surface)||+(f.props||{}).surf_parc||0,ga=areaG(r.A),gb=areaG(r.B),sa=S0>0?S0*ga/(ga+gb):ga/1e4,sb2=S0>0?S0-sa:gb/1e4;r.sa=sa;r.sb=sb2;;add(L.geoJSON(r.A,{style:{color:'#fff',weight:3,fillColor:'#9CC28A',fillOpacity:.6}}));add(L.geoJSON(r.B,{style:{color:'#fff',weight:3,fillColor:'#1E5B3A',fillOpacity:.6}}));
+        [[r.A,'a',sa],[r.B,'b',sb2]].forEach(([g,n,v])=>add(L.marker(centerOf(g),{icon:L.divIcon({className:'',html:'',iconSize:[0,0]}),interactive:false})).bindTooltip(`${n} · ${fmt(v,2)} ha`,{permanent:true,direction:'center',className:'cutlbl'}).openTooltip());
+        lab=`Morceau a : ${fmt(sa,2)} ha · morceau b : ${fmt(sb2,2)} ha`}}
+    else lab=T.pts.length?'Touchez un 2e point de l\'autre côté de la parcelle':'Touchez un point en dehors de la parcelle, d\'un côté du trait de coupe';
+    if(T.pts.length>1)add(L.polyline(T.pts,{color:'#D9653B',weight:4,dashArray:'2 9',lineCap:'round'}))}
+  else{if(T.pts.length>2){const g=ringGeo(T.pts);add(L.geoJSON(g,{style:{color:'#fff',weight:3,dashArray:'6 5',fillColor:'#D9653B',fillOpacity:.35}}));lab=`${T.pts.length} points · ${fmt(haOf(g),2)} ha`}
+    else{if(T.pts.length>1)add(L.polyline(T.pts,{color:'#fff',weight:3,dashArray:'6 5'}));lab=T.pts.length?`${T.pts.length} point${T.pts.length>1?'s':''} · touchez le point suivant`:'Touchez la carte pour poser les coins de la parcelle'}}
+  T.pts.forEach(p=>add(L.circleMarker(p,{radius:7,color:'#fff',weight:3,fillColor:'#D9653B',fillOpacity:1})));
+  b.classList.add('on');
+  b.innerHTML=`<div class="lab"><b>${T.mode==='cut'?'✂ Découper la parcelle':'Dessiner une parcelle'}</b><br>${esc(lab)}</div><button class="ok" id="tOk">Valider</button><button id="tUndo">Effacer le point</button><button id="tX">Annuler</button>`;
+  $('#tUndo').onclick=()=>{T.pts.pop();toolDraw()};$('#tX').onclick=stopTool;$('#tOk').onclick=toolOk}
+function ringGeo(pts){const r=pts.map(p=>[+p.lng.toFixed(7),+p.lat.toFixed(7)]);r.push(r[0]);return{type:'Polygon',coordinates:[r]}}
+async function toolOk(){const T=TOOL;
+  if(T.mode==='draw'){if(T.pts.length<3)return toast('Posez au moins 3 coins');const geo=ringGeo(T.pts),ha=haOf(geo);
+    modal('Nouvelle parcelle',`${fld('dN','Nom','Parcelle '+(Object.keys(PARCELS).length+1),'text','autofocus')}<label class="fld"><span>Culture ${campL(CAMP)}</span>${cultSelect('dC','')}</label><p class="meta">Surface dessinée : ${fmt(ha,2)} ha</p>`,async()=>{
+      const nom=$('#dN').value.trim();if(!nom){toast('Donnez un nom');return false}const camp={};const cu=$('#dC').value;if(cu)camp[CAMP]={cult:cu};
+      const {data,error}=await sb.from('crop_parcels').insert({company_id:CO.id,rpg_id:'draw:'+uid(),nom,surface:ha,geo,camp}).select().single();if(error){toast('Erreur : '+error.message);return false}
+      PARCELS[data.id]=data;PK.set(KEY(data),data.id);stopTool();addFeature(KEY(data),geo,{surf_parc:ha});restyle();refresh();legend();toast('Parcelle enregistrée');openSheet(KEY(data))},'Enregistrer');return}
+  if(!T.res)return toast('Tracez d\'abord un trait qui traverse la parcelle');
+  const key=T.key,p=rec(key),f=feats.get(key),pr=f.props||{},{A,B}=T.res,base=p?p.nom:'Parcelle '+(Object.keys(PARCELS).length+1);
+  const S0=p?+p.surface||0:+pr.surf_parc||0,gA=areaG(A),gB=areaG(B),sA=S0>0?+(S0*gA/(gA+gB)).toFixed(2):haOf(A),sB=S0>0?+(S0-sA).toFixed(2):haOf(B);
+  modal('Découper la parcelle',`<div class="two">${fld('cA','Nom du morceau a',base+' a')}${fld('cB','Nom du morceau b',base+' b')}</div>
+    <p class="meta">a : ${fmt(sA,2)} ha · b : ${fmt(sB,2)} ha (total ${fmt(sA+sB,2)} ha)</p>
+    <p class="meta">${p?'Les interventions déjà saisies restent sur le morceau a. ':''}Les deux morceaux gardent la culture et les infos PAC de la parcelle d'origine ; tu peux changer la culture de chacun ensuite.</p>`,async()=>{
+    const nA=$('#cA').value.trim()||base+' a',nB=$('#cB').value.trim()||base+' b';
+    const root=p?((p.camp&&p.camp.cut)||(/^(draw|cut):/.test(p.rpg_id||'')?null:p.rpg_id)):key;
+    const camp0=Object.assign({},p?p.camp:{});if(!p){const rc=rpgCult(pr);if(rc)camp0.rpg=rc}if(root)camp0.cut=root;
+    const kA='cut:'+uid(),kB='cut:'+uid();
+    if(p){const {error}=await sb.from('crop_parcels').update({rpg_id:kA,nom:nA,geo:A,surface:sA,camp:camp0}).eq('id',p.id);if(error){toast('Erreur : '+error.message);return false}
+      PK.delete(key);Object.assign(p,{rpg_id:kA,nom:nA,geo:A,surface:sA,camp:camp0});PK.set(kA,p.id)}
+    else{const {data,error}=await sb.from('crop_parcels').insert({company_id:CO.id,rpg_id:kA,nom:nA,surface:sA,geo:A,camp:camp0}).select().single();if(error){toast('Erreur : '+error.message);return false}PARCELS[data.id]=data;PK.set(kA,data.id)}
+    const {data:dB,error:eB}=await sb.from('crop_parcels').insert({company_id:CO.id,rpg_id:kB,nom:nB,surface:sB,geo:B,camp:JSON.parse(JSON.stringify(camp0))}).select().single();if(eB){toast('Erreur : '+eB.message);return false}
+    PARCELS[dB.id]=dB;PK.set(kB,dB.id);
+    if(f){vec.removeLayer(f.layer);feats.delete(key)}if(root)CUTP.add(root);hideCut();
+    stopTool();addFeature(kA,A,{surf_parc:sA});addFeature(kB,B,{surf_parc:sB});restyle();refresh();legend();toast('Parcelle découpée en 2');openSheet(kA)},'Découper')}
+$('#drawBtn').onclick=()=>{if(TOOL&&TOOL.mode==='draw')return stopTool();startTool('draw')};
 /* dessin d'un bâtiment */
 let drawBat=null;
-function startDrawBat(){if(!$('#v-map').classList.contains('on'))show('map');closeSheet();setSel(false);drawBat={pts:[],lay:L.layerGroup().addTo(map)};if(map.getZoom()<16)toast('Zoomez sur le bâtiment');hint();drawBar()}
+function startDrawBat(){if(!$('#v-map').classList.contains('on'))show('map');closeSheet();setSel(false);if(TOOL)stopTool();drawBat={pts:[],lay:L.layerGroup().addTo(map)};if(map.getZoom()<16)toast('Zoomez sur le bâtiment');hint();drawBar()}
 function addPt(ll){drawBat.pts.push(ll);drawBat.lay.clearLayers();
   drawBat.pts.forEach(p=>L.circleMarker(p,{radius:6,color:'#fff',weight:2,fillColor:'#7a5a3a',fillOpacity:1}).addTo(drawBat.lay));
   if(drawBat.pts.length>1)L.polygon(drawBat.pts,{color:'#fff',weight:2,dashArray:'5 4',fillColor:'#7a5a3a',fillOpacity:.4}).addTo(drawBat.lay);drawBar()}
@@ -997,7 +1174,7 @@ function renderElevPage(){const el=$('#elevPage');if(!ELEV()){el.innerHTML=`${he
    ${plannedMoves().length?`<div class="sec">Déplacements prévus (${plannedMoves().length})</div><div class="day">${plannedMoves().map(pmRow).join('')}</div>`:''}
    <div class="sec">Lots (${lots.length})</div>
    ${lots.map(l=>{const m=openMouv(l.id),n=animsOf(l.id).length;return`<button class="row" data-lot="${l.id}"><span class="dot" style="background:${l.couleur}"></span><div style="flex:1"><div class="t">${ESP_ICO[l.espece]||''} ${esc(l.nom)} <span class="meta">· ${n} animaux</span></div><div class="d">${placeTxt(m)}${(g=>g!=null?' · GMQ '+gFmt(g):'')(lotGmq(l.id))}</div></div><span class="okb" style="background:var(--ink)" data-mv="${l.id}">Déplacer</span></button>`}).join('')||'<div class="meta">Créez un lot pour regrouper vos animaux (ex. Génisses, Vaches allaitantes, Brebis).</div>'}
-   ${sans.length?`<div class="sec">Animaux sans lot (${sans.length})</div><div class="day">${sans.slice(0,40).map(a=>`<div class="job" data-an="${a.id}"><div><div class="t" style="font-size:14.5px">${esc(a.boucle)}${a.nom?' · '+esc(a.nom):''}</div><div class="d">${esc(a.espece)}${a.sexe?' · '+esc(a.sexe):''} · ${age(a.naissance)}</div></div></div>`).join('')}</div>`:''}
+   ${sans.length?`<div class="sec" style="display:flex;align-items:center;gap:8px">Animaux sans lot (${sans.length})${isMgr()?`<button class="aselb" id="aSelT">${ASEL_ON?'Terminer':'Sélectionner'}</button>`:''}</div>${ASEL_ON?`<div class="aselbar"><span>${ASEL.size} sélectionné${ASEL.size>1?'s':''}</span><button id="aAll">${ASEL.size===sans.length?'Tout désélectionner':'Tout sélectionner'}</button><button id="aLotS">Mettre dans un lot</button><button class="warn" id="aDelS">Supprimer</button></div>`:''}<div class="day" id="aSans">${(ASEL_ON?sans:sans.slice(0,40)).map(a=>`<div class="job${ASEL_ON&&ASEL.has(a.id)?' asel':''}" data-an="${a.id}">${ASEL_ON?`<span class="ack">${ASEL.has(a.id)?'✓':''}</span>`:''}<div><div class="t" style="font-size:14.5px">${esc(a.boucle)}${a.nom?' · '+esc(a.nom):''}</div><div class="d">${esc(a.espece)}${a.sexe?' · '+esc(a.sexe):''} · ${age(a.naissance)}</div></div></div>`).join('')}</div>`:''}
    <div class="sec">Bâtiments (${Object.keys(BATS).length})</div>
    ${Object.values(BATS).map(b=>{const n=lotsAtBat(b.id).reduce((a,m)=>a+nbOf(m),0);return`<button class="row" data-bat="${b.id}"><span class="dot" style="background:#7a5a3a"></span><div style="flex:1"><div class="t">🏠 ${esc(b.nom)}</div><div class="d">${esc(b.type||'Bâtiment')} · ${fmt(areaM2(b.geo))} m² · ${n} animaux</div></div></button>`}).join('')||'<div class="meta">Dessinez vos bâtiments sur la carte pour y rentrer des lots.</div>'}
    <div class="sec">Soins récents</div><div class="day">${Object.values(SOINS).filter(x=>ANIM[x.animal_id]).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,8).map(x=>`<div class="job" data-an="${x.animal_id}"><div style="flex:1"><div class="t" style="font-size:14.5px">${soinIco(x.type)} ${esc(x.type)} · ${esc(ANIM[x.animal_id].boucle)}</div><div class="d">${soinLine(x)||'—'}</div></div><span class="meta">${dFr(x.date)}</span></div>`).join('')||'<div class="meta">Ouvrez un animal ou un lot pour enregistrer un soin (vaccin, déparasitage…).</div>'}</div>
@@ -1006,7 +1183,17 @@ function renderElevPage(){const el=$('#elevPage');if(!ELEV()){el.innerHTML=`${he
   $('#eLot').onclick=()=>lotForm();const ep=$('#ePlan');if(ep)ep.onclick=()=>placeLot({plan:true});bindPm('#elevPage');$('#eAn').onclick=()=>bulkAnim(null);$('#eBat').onclick=startDrawBat;$('#eReg').onclick=soinsCSV;
   $$('#elevPage [data-lot]').forEach(b=>b.onclick=()=>lotModal(b.dataset.lot));$$('#elevPage [data-mv]').forEach(b=>b.onclick=e=>{e.stopPropagation();placeLot({lot:LOTS[b.dataset.mv]})});
   $$('#elevPage [data-bat]').forEach(b=>b.onclick=()=>{const x=BATS[b.dataset.bat];show('map');if(x&&x.geo)map.fitBounds(L.geoJSON(x.geo).getBounds(),{maxZoom:19});setTimeout(()=>batModal(b.dataset.bat),350)});
-  $$('#elevPage [data-an]').forEach(b=>b.onclick=()=>animForm(b.dataset.an));$$('#elevPage [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out))}
+  $$('#elevPage [data-an]').forEach(b=>b.onclick=()=>animForm(b.dataset.an));$$('#elevPage [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out));bindAsel(sans)}
+function bindAsel(sans){const ids=new Set(sans.map(a=>a.id));[...ASEL].forEach(i=>{if(!ids.has(i))ASEL.delete(i)});if(!sans.length)ASEL_ON=false;
+  const t=$('#aSelT');if(t)t.onclick=()=>{ASEL_ON=!ASEL_ON;ASEL.clear();renderElevPage()};if(!ASEL_ON)return;
+  $$('#aSans [data-an]').forEach(b=>b.onclick=()=>{const i=b.dataset.an;ASEL.has(i)?ASEL.delete(i):ASEL.add(i);renderElevPage()});
+  $('#aAll').onclick=()=>{if(ASEL.size===sans.length)ASEL.clear();else sans.forEach(a=>ASEL.add(a.id));renderElevPage()};
+  $('#aDelS').onclick=()=>{const L2=[...ASEL];if(!L2.length)return toast('Touchez les animaux à supprimer');
+    confirmBox(`Supprimer ${L2.length} ${L2.length>1?'animaux':'animal'} ?`,()=>{L2.forEach(i=>{delete ANIM[i];Object.values(SOINS).forEach(x=>{if(x.animal_id===i)delete SOINS[x.id]})});ASEL.clear();ASEL_ON=false;refresh();toast(L2.length+' supprimé'+(L2.length>1?'s':''));db(sb.from('crop_animaux').delete().in('id',L2))},'Leurs soins et pesées sont supprimés aussi. Pour une vente ou une mort, indiquez plutôt la date de sortie dans la fiche de l\'animal.')};
+  $('#aLotS').onclick=()=>{const L2=[...ASEL];if(!L2.length)return toast('Touchez d\'abord les animaux à ranger');const lots=Object.values(LOTS).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));if(!lots.length)return toast('Créez d\'abord un lot');
+    modal(`Mettre ${L2.length} ${L2.length>1?'animaux':'animal'} dans un lot`,`<label class="fld"><span>Lot</span><select id="aLotSel">${lots.map(l=>`<option value="${l.id}">${esc(l.nom)}</option>`).join('')}</select></label>`,async()=>{const lid=$('#aLotSel').value;
+      const {error}=await sb.from('crop_animaux').update({lot_id:lid}).in('id',L2);if(error){toast('Erreur : '+error.message);return false}
+      L2.forEach(i=>{if(ANIM[i])ANIM[i].lot_id=lid});ASEL.clear();ASEL_ON=false;refresh();toast('Animaux rangés dans « '+LOTS[lid].nom+' »')},'Ranger')}}
 function elevToggleHTML(){return`<div class="sec">Réglages</div><div class="box inl" style="justify-content:space-between"><div><b style="font-weight:600">Module élevage</b><div class="meta">Lots d'animaux, pâturage, bâtiments</div></div><button class="sw ${ELEV()?'on':''}" id="elevSw" aria-label="Activer le module élevage"><i></i></button></div>`}
 function bindElevToggle(){const s=$('#elevSw');if(s)s.onclick=async()=>{const on=!ELEV();CO.opts=Object.assign({},CO.opts||{},{elevage:on});const c=COMPANIES.find(x=>x.id===CO.id);if(c)c.opts=CO.opts;
   const {error}=await sb.from('crop_companies').update({opts:CO.opts}).eq('id',CO.id);if(error)return toast('Erreur : '+error.message);await loadElev();boot();show('team');toast(on?'Module élevage activé : nouvel onglet Élevage':'Module élevage désactivé')}}
@@ -1216,7 +1403,7 @@ function subscribe(){if(chan)sb.removeChannel(chan);const f=`company_id=eq.${CO.
   chan=sb.channel('cw-'+CO.id)
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_parcels',filter:f},pl=>{
       if(pl.eventType==='DELETE'){const old=PARCELS[pl.old.id];if(old){delete PARCELS[old.id];PK.delete(KEY(old));const k=KEY(old);if(!isMgr()){const ft=feats.get(k);if(ft){vec.removeLayer(ft.layer);feats.delete(k)}}else setLabel(k)}}
-      else{const r=pl.new;const k=KEY(r);PARCELS[r.id]=r;PK.set(k,r.id);if(!feats.has(k)&&r.geo)addFeature(k,r.geo,{surf_parc:r.surface});else setLabel(k)}
+      else{const r=pl.new;const k=KEY(r);const o=PARCELS[r.id];if(o&&KEY(o)!==k){PK.delete(KEY(o));const ft=feats.get(KEY(o));if(ft){vec.removeLayer(ft.layer);feats.delete(KEY(o))}}PARCELS[r.id]=r;if(r.camp&&r.camp.cut&&!CUTP.has(r.camp.cut)){CUTP.add(r.camp.cut);hideCut()}PK.set(k,r.id);if(!feats.has(k)&&r.geo)addFeature(k,r.geo,{surf_parc:r.surface});else setLabel(k)}
       restyle();if(curId)renderSheet();refresh()})
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_interventions',filter:f},pl=>{if(pl.eventType==='DELETE')delete IVS[pl.old.id];else IVS[pl.new.id]=pl.new;relabel();restyle();if(curId&&!$('#modal').classList.contains('on'))renderSheet();refresh()})
    .on('postgres_changes',{event:'*',schema:'public',table:'crop_lots',filter:f},pl=>elevRT(LOTS,pl))
@@ -1366,13 +1553,13 @@ function legend(){const el=$('#legend');const c={};Object.values(PARCELS).forEac
 function show(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(v==='map')setTimeout(()=>map.invalidateSize(),50);if(v==='map'&&selMode)selbar();else $('#selbar').classList.remove('on');refresh()}
 const ICON={mat:'<circle cx="7" cy="16.5" r="3.5"/><circle cx="18" cy="17.5" r="2.2"/><path d="M3.5 14V7h5.5l2 6.5M11 12.5h6.5a2 2 0 0 1 2 2V16M15 12.5V8.5M10.5 17h5.3"/>',map:'<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.6 3.5 5.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',bilan:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',elev:'<path d="M5 10c0-3 2-5 4-5h6c2 0 4 2 4 5v5c0 2-1.5 4-3.5 4h-7C6.5 19 5 17 5 15z"/><path d="M5 9 2.5 7.5M19 9l2.5-1.5M9.5 12h.01M14.5 12h.01M10 16h4"/>'};
-function redraw(){vec.clearLayers();feats.clear();lastKey='';Object.values(PARCELS).forEach(p=>p.geo&&addFeature(KEY(p),p.geo,{surf_parc:p.surface}));restyle();renderTas();renderElev();legend();loadRPG()}
+function redraw(){vec.clearLayers();feats.clear();lastKey='';rebuildCut();Object.values(PARCELS).forEach(p=>p.geo&&addFeature(KEY(p),p.geo,{surf_parc:p.surface}));restyle();renderTas();renderElev();legend();loadRPG()}
 let booted=false;
 function boot(){closeSheet();setSel(false);placeTas=null;stopDraw();
   const EL=ELEV()?[['elev','Élevage','elev']]:[];const TB=isMgr()?[['map','Carte','map'],['plan','Planning','plan'],...EL,['mat','Matériel','mat'],['bilan','Bilan','bilan'],['team','Équipe','team']]:[['map','Carte','map'],['plan','Mes tâches','list'],...EL,['mat','Matériel','mat'],['team','Profil','me']];
   $('#tabs').innerHTML=TB.map(([v,l,i],k)=>`<button data-v="${v}" class="${k===0?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICON[i]}</svg>${l}</button>`).join('');
   $$('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-  $('#selBtn').style.display=isMgr()?'grid':'none';$('#searchWrap').style.visibility=isMgr()?'visible':'hidden';
+  $('#selBtn').style.display=isMgr()?'grid':'none';$('#drawBtn').style.display=isMgr()?'grid':'none';$('#searchWrap').style.visibility=isMgr()?'visible':'hidden';
   redraw();show('map');
   const g=L.featureGroup();feats.forEach(f=>g.addLayer(L.geoJSON(f.geo)));if(g.getLayers().length)map.fitBounds(g.getBounds().pad(.25),{maxZoom:16});
   if(!isMgr())startGPS(false);
