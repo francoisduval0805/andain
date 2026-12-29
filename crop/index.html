@@ -393,6 +393,9 @@ h1,h2,h3,.page h1,.sh-head h2,.mbox h3,.login h1{font-family:var(--serif);font-w
  .sheet{border-radius:26px}
  .mbox{border-radius:26px}
 }
+/* barre des outils (bâtiment, découpe, dessin) : bien centrée sur ordinateur */
+@media (min-width:900px){.selbar{left:50%;right:auto;transform:translateX(-50%);bottom:28px;width:min(640px,calc(100% - 140px))}}
+#v-map:has(.selbar.on) .hint{display:none!important}.app:has(.selbar.on) .toast{bottom:130px}
 /* scan du passeport bovin */
 .scanb{width:100%;height:52px;border-radius:16px;background:var(--soft);color:var(--green);font:800 15px var(--font);margin:0 0 14px;border:1.5px dashed #9CC28A}
 .scanok{background:var(--soft);color:var(--green);border-radius:14px;padding:10px 12px;font-size:13.5px;font-weight:600;margin:0 0 14px;line-height:1.4}
@@ -881,8 +884,8 @@ const TESS_CDN={workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist
 function loadTess(){return new Promise((ok,ko)=>{if(window.Tesseract)return ok();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok();sc.onerror=()=>ko(new Error('lecteur non chargé'));document.head.appendChild(sc)})}
 function loadImg(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('photo illisible'))};im.src=u})}
 /* photo -> canevas en niveaux de gris, contraste étiré ; bin = seuillage local (enlève le fond coloré et les ombres) */
-function prepPass(im,rot,bin){const big=Math.max(im.width,im.height),k=big<1800?Math.min(2,1800/big):Math.min(1,2400/big);const w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement('canvas'),sw=rot%180!==0;
-  c.width=sw?h:w;c.height=sw?w:h;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);x.drawImage(im,-w/2,-h/2,w,h);x.setTransform(1,0,0,1,0,0);
+function prepPass(im,rot,bin){const big=Math.max(im.width,im.height),k=big<2000?Math.min(4,2000/big):Math.min(1,2400/big);const w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement('canvas'),sw=rot%180!==0;
+  c.width=sw?h:w;c.height=sw?w:h;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);x.drawImage(im,-w/2,-h/2,w,h);x.setTransform(1,0,0,1,0,0);
   const W=c.width,H=c.height,n=W*H,d=x.getImageData(0,0,W,H),p=d.data,g=new Uint8ClampedArray(n),hist=new Uint32Array(256);
   for(let i=0,j=0;j<n;i+=4,j++){const v=(.299*p[i]+.587*p[i+1]+.114*p[i+2])|0;g[j]=v;hist[v]++}
   let lo=0,hi=255,a=0;for(;lo<254;lo++){a+=hist[lo];if(a>n*.02)break}a=0;for(;hi>1;hi--){a+=hist[hi];if(a>n*.02)break}const sc=255/Math.max(1,hi-lo);
@@ -898,7 +901,10 @@ const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpp
 const fixD=t=>t.replace(/[OQD]/gi,'0').replace(/[IL|!]/gi,'1').replace(/S/gi,'5').replace(/B/gi,'8').replace(/Z/gi,'2').replace(/\D/g,'');
 /* corrige O->0, I->1, S->5 seulement dans les morceaux surtout faits de chiffres */
 const digTok=t=>t.split(/(\s+)/).map(k=>{const dg=k.replace(/\D/g,'').length;return dg&&dg>=k.length/2?k.replace(/[OQ]/g,'0').replace(/[IL|!]/g,'1').replace(/S/g,'5'):k}).join('');
-function frNums(line){const out=[],re=/F\s?R[\s.:\-]*([0-9OQDILSBZ|!\s.]{10,22})/gi;let m;while((m=re.exec(line))){const d=fixD(m[1]);if(d.length>=10)out.push(d.slice(0,10))}return out}
+/* n° national = FR + 2 + 4 + 4 chiffres ; on ne mélange pas avec le n° d'exploitation (FR 47 059 062) ni les champs voisins */
+function frNums(line){const out=[],D='[0-9OQDILSBZ]',st=new RegExp(`F\\s?R[\\s.:\\-]*(${D}{2})[\\s.]?(${D}{4})[\\s.]?(${D}{4})(?![0-9])`,'gi');let m;
+  while((m=st.exec(line))){const d=fixD(m[1]+m[2]+m[3]);if(d.length===10)out.push(d)}
+  if(!out.length){const re=/F\s?R[\s.:\-]*([0-9OQDILSBZ|!\s]{10,15})/gi;while((m=re.exec(line))){const d=fixD(m[1].replace(/\s+$/,''));if(d.length===10)out.push(d)}}return out}
 function ten(t){const m=digTok(nrm(t)).match(/\d[\d\s.]{9,18}/);if(!m)return null;const d=m[0].replace(/\D/g,'');return d.length>=10?d.slice(0,10):null}
 const fmtB=d=>`FR ${d.slice(0,2)} ${d.slice(2,6)} ${d.slice(6,10)}`;
 const MOIS={JAN:1,JANV:1,FEV:2,FEVR:2,MAR:3,MARS:3,AVR:4,AVRIL:4,MAI:5,JUIN:6,JUIL:7,JUILLET:7,AOUT:8,SEP:9,SEPT:9,OCT:10,NOV:11,DEC:12};
@@ -930,12 +936,16 @@ function parsePass(txt,W){const L=String(txt).split(/\n+/).map(x=>x.trim()).filt
     if(!r.nom&&/^NOM\b/.test(n)&&!/DETENT|ELEV|EXPLOIT|PROPRI|PERE|MERE|NAISS/.test(n)){const v=L[i].replace(/^nom\s*(de l.animal)?\s*[:.]?\s*/i,'').trim();if(v&&/[A-Za-zÀ-ÿ]{2}/.test(v)&&v.length<25&&!/\d{4}/.test(v))r.nom=v}});
   const all=[];L.forEach((x,i)=>frNums(x).forEach(d=>all.push({d,mere:/\bMERE\b/.test(N[i])||(i>0&&/\bMERE\b/.test(N[i-1])&&!frNums(L[i-1]).length)})));
   const an=all.find(o=>!o.mere&&o.d!==r.mere);if(an)r.boucle=an.d;
+  if(an){const li=L.findIndex(x=>frNums(x).includes(an.d));if(li>=0){const rest=L[li].slice(Math.max(0,L[li].search(/F\s?R[\s.:\-]*[0-9OQDILSBZ]/i)));const after=rest.replace(/^F\s?R[\s.:\-]*[0-9OQDILSBZ|!\s.]{10,22}/i,' ');
+    for(const t of after.split(/\s+/).filter(Boolean).slice(0,4)){const k=nrm(t).replace(/[^A-Z]/g,'');if(!k)continue;const v=sexMap(t);if(v){r.rowSexe=v;break}if(k.length>2)break}
+    const dv=dateIn(after);if(dv)r.rowDate=dv}}
   if(W&&W.length){const g={naissance:geoFind(W,/NAISS/,/EXPLOIT|LIEU|PAYS|CHEPTEL|MERE|PERE/,dateIn),sexe:sexNear(W)||geoFind(W,/^S[E3]X[EF]/,null,sexIn),race:geoFind(W,/RACIAL|^RACE/,null,raceIn),
       mere:geoFind(W,/MERE/,/GRAND/,x=>frNums(x)[0]||ten(x)),boucle:geoFind(W,/NATIONAL|IDENTIF/,/MERE|PERE|EXPLOIT|CHEPTEL|DETENT|ELEVEUR/,x=>frNums(x)[0]||ten(x))};
     for(const k in g)if(g[k])r[k]=g[k]}
   if(r.boucle&&r.mere&&r.boucle===r.mere){const o=all.find(x=>x.d!==r.mere);if(o)r.boucle=o.d;else delete r.mere}
   if(r.boucle)r.boucle=fmtB(r.boucle);if(r.mere)r.mere=fmtB(r.mere);
-  if(!r.naissance){const ds=L.map(dateIn).filter(Boolean).sort();if(ds.length)r.naissance=ds[0]}
+  if(!r.sexe&&r.rowSexe)r.sexe=r.rowSexe;if(!r.naissance&&r.rowDate)r.naissance=r.rowDate;delete r.rowSexe;delete r.rowDate;
+  if(!r.mere&&r.boucle){const me=r.boucle.replace(/\D/g,''),oth=[...new Set(L.filter(x=>!/\bPERE\b/.test(nrm(x))).flatMap(frNums).filter(d=>d!==me))];if(oth.length===1)r.mere=fmtB(oth[0])}
   const T=N.join(' ');if(!r.sexe){if(/FEMELLE/.test(T))r.sexe='Femelle';else if(/\bMALE\b/.test(T))r.sexe='Mâle'}
   if(!r.race){const v=raceIn(T.replace(/\b\d{2}\b/g,' '));if(v)r.race=v}
   r.espece='Bovin';return r}
