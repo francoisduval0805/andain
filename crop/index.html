@@ -397,6 +397,8 @@ h1,h2,h3,.page h1,.sh-head h2,.mbox h3,.login h1{font-family:var(--serif);font-w
 .scanb{width:100%;height:52px;border-radius:16px;background:var(--soft);color:var(--green);font:800 15px var(--font);margin:0 0 14px;border:1.5px dashed #9CC28A}
 .scanok{background:var(--soft);color:var(--green);border-radius:14px;padding:10px 12px;font-size:13.5px;font-weight:600;margin:0 0 14px;line-height:1.4}
 .scanbar{height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 10px}.scanbar i{display:block;height:100%;background:var(--green);border-radius:9px;transition:width .3s}
+.scanraw{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,monospace;background:#fff;border-radius:10px;padding:8px;max-height:220px;overflow:auto;color:var(--ink);margin:6px 0 0}
+.scanok summary,#scT summary{cursor:pointer;font-weight:700;margin-top:6px}
 /* sélection multiple des animaux */
 .aselb{margin-left:auto;font:700 13px var(--font);color:var(--green);padding:5px 12px;border-radius:99px;background:var(--soft)}
 .aselbar{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#17251C;color:#fff;border-radius:18px;padding:9px 10px 9px 14px;margin:0 0 8px;box-shadow:0 10px 24px -12px #0008}
@@ -877,42 +879,85 @@ function renderElev(){batLayer.clearLayers();elevLayer.clearLayers();if(!ELEV())
 let TESS=null;
 const TESS_CDN={workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/fra@1.0.0/4.0.0_best_int'};
 function loadTess(){return new Promise((ok,ko)=>{if(window.Tesseract)return ok();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok();sc.onerror=()=>ko(new Error('lecteur non chargé'));document.head.appendChild(sc)})}
-function prepImg(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();
-  im.onload=()=>{const k=Math.min(1,2400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
-    const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const g=Math.max(0,Math.min(255,(.299*p[i]+.587*p[i+1]+.114*p[i+2]-128)*1.45+138));p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);URL.revokeObjectURL(u);ok(c)};
-  im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('photo illisible'))};im.src=u})}
-const RACES=['Charolaise','Limousine',"Blonde d'Aquitaine",'Salers','Aubrac','Parthenaise','Rouge des prés','Bazadaise','Gasconne','Bretonne pie noir',"Prim'Holstein",'Holstein','Normande','Montbéliarde','Simmental','Abondance','Tarentaise','Brune','Jersiaise','Hereford','Angus','Highland','Croisée','Croisé'];
-const nrm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+function loadImg(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('photo illisible'))};im.src=u})}
+/* photo -> canevas en niveaux de gris, contraste étiré ; bin = seuillage local (enlève le fond coloré et les ombres) */
+function prepPass(im,rot,bin){const big=Math.max(im.width,im.height),k=big<1800?Math.min(2,1800/big):Math.min(1,2400/big);const w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement('canvas'),sw=rot%180!==0;
+  c.width=sw?h:w;c.height=sw?w:h;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);x.drawImage(im,-w/2,-h/2,w,h);x.setTransform(1,0,0,1,0,0);
+  const W=c.width,H=c.height,n=W*H,d=x.getImageData(0,0,W,H),p=d.data,g=new Uint8ClampedArray(n),hist=new Uint32Array(256);
+  for(let i=0,j=0;j<n;i+=4,j++){const v=(.299*p[i]+.587*p[i+1]+.114*p[i+2])|0;g[j]=v;hist[v]++}
+  let lo=0,hi=255,a=0;for(;lo<254;lo++){a+=hist[lo];if(a>n*.02)break}a=0;for(;hi>1;hi--){a+=hist[hi];if(a>n*.02)break}const sc=255/Math.max(1,hi-lo);
+  for(let j=0;j<n;j++)g[j]=(g[j]-lo)*sc;
+  if(bin){const S=new Uint32Array((W+1)*(H+1)),r=Math.max(8,Math.round(W/45));
+    for(let y=0;y<H;y++){let row=0;for(let xx=0;xx<W;xx++){row+=g[y*W+xx];S[(y+1)*(W+1)+xx+1]=S[y*(W+1)+xx+1]+row}}
+    const o=new Uint8ClampedArray(n);for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);for(let xx=0;xx<W;xx++){const x0=Math.max(0,xx-r),x1=Math.min(W,xx+r+1);
+      const m=(S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0])/((y1-y0)*(x1-x0));o[y*W+xx]=g[y*W+xx]<m*.86?0:255}}g.set(o)}
+  for(let i=0,j=0;j<n;i+=4,j++){p[i]=p[i+1]=p[i+2]=g[j];p[i+3]=255}x.putImageData(d,0,0);return c}
+const RACES=['Charolaise','Limousine',"Blonde d'Aquitaine",'Salers','Aubrac','Parthenaise','Rouge des prés','Bazadaise','Gasconne','Bretonne pie noir',"Prim'Holstein",'Holstein','Normande','Montbéliarde','Simmental','Abondance','Tarentaise','Brune','Jersiaise','Hereford','Angus','Highland','Blanc Bleu','Croisée','Croisé'];
+const RCODE={38:'Charolaise',34:'Limousine',79:"Blonde d'Aquitaine",66:"Prim'Holstein",46:'Montbéliarde',56:'Normande',23:'Salers',71:'Parthenaise',41:'Rouge des prés',72:'Gasconne',85:'Hereford',24:'Bazadaise',39:'Croisée',35:'Simmental',12:'Abondance',31:'Tarentaise',15:'Jersiaise',25:'Blanc Bleu'};
+const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 const fixD=t=>t.replace(/[OQD]/gi,'0').replace(/[IL|!]/gi,'1').replace(/S/gi,'5').replace(/B/gi,'8').replace(/Z/gi,'2').replace(/\D/g,'');
+/* corrige O->0, I->1, S->5 seulement dans les morceaux surtout faits de chiffres */
+const digTok=t=>t.split(/(\s+)/).map(k=>{const dg=k.replace(/\D/g,'').length;return dg&&dg>=k.length/2?k.replace(/[OQ]/g,'0').replace(/[IL|!]/g,'1').replace(/S/g,'5'):k}).join('');
 function frNums(line){const out=[],re=/F\s?R[\s.:\-]*([0-9OQDILSBZ|!\s.]{10,22})/gi;let m;while((m=re.exec(line))){const d=fixD(m[1]);if(d.length>=10)out.push(d.slice(0,10))}return out}
+function ten(t){const m=digTok(nrm(t)).match(/\d[\d\s.]{9,18}/);if(!m)return null;const d=m[0].replace(/\D/g,'');return d.length>=10?d.slice(0,10):null}
 const fmtB=d=>`FR ${d.slice(0,2)} ${d.slice(2,6)} ${d.slice(6,10)}`;
-function dateIn(t){const m=t.match(/(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?((?:19|20)\d{2})/);if(!m)return null;const d=+m[1],mo=+m[2];if(d<1||d>31||mo<1||mo>12)return null;return`${m[3]}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
-function parsePass(txt){const L=String(txt).split(/\n+/).map(x=>x.trim()).filter(Boolean),N=L.map(nrm),r={};
+const MOIS={JAN:1,JANV:1,FEV:2,FEVR:2,MAR:3,MARS:3,AVR:4,AVRIL:4,MAI:5,JUIN:6,JUIL:7,JUILLET:7,AOUT:8,SEP:9,SEPT:9,OCT:10,NOV:11,DEC:12};
+function dateIn(t){const s=digTok(nrm(t));const Y=new Date().getFullYear();let d,mo,y,m;
+  if((m=s.match(/(\d{1,2})\s?[\/.\-,]\s?(\d{1,2})\s?[\/.\-,]\s?(\d{4}|\d{2})(?!\d)/))||(m=s.match(/(?:^|\D)(\d{2})\s(\d{2})\s(\d{4})(?!\d)/))||(m=s.match(/(?:^|\D)(\d{2})(\d{2})((?:19|20)\d{2})(?!\d)/))){d=+m[1];mo=+m[2];y=m[3]}
+  else if((m=s.match(/(?:^|\D)(\d{1,2})\s*(JANV?|FEVR?|MARS?|AVR(?:IL)?|MAI|JUIN|JUIL(?:LET)?|AOUT|SEPT?|OCT|NOV|DEC)[A-Z]*\.?\s*(\d{4}|\d{2})(?!\d)/))){d=+m[1];mo=MOIS[m[2]];y=m[3]}else return null;
+  if(y.length===2)y=String(+y<=Y%100?2000+ +y:1900+ +y);if(d<1||d>31||!mo||mo>12||+y<1985||+y>Y)return null;
+  return`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
+function sexIn(t){const n=' '+nrm(t).replace(/[^A-Z0-9 ]/g,' ')+' ';return/ FEMELLE | F /.test(n)?'Femelle':/ MALE | M /.test(n)?'Mâle':null}
+function raceIn(t){const T=' '+nrm(t).replace(/['’`]/g,' ').replace(/[^A-Z0-9 ]/g,' ')+' ';for(const x of RACES){if(T.includes(' '+nrm(x).replace(/['’]/g,' ')+' '))return x==='Croisé'?'Croisée':x}
+  const c=T.match(/ (\d{2}) /);return c&&RCODE[+c[1]]||null}
+/* lecture « tableau » : cherche la valeur à droite de l'intitulé, sinon juste en dessous dans la même colonne */
+function geoFind(W,lab,excl,ext){for(const L of W){const n=nrm(L.t);if(!lab.test(n))continue;const h=Math.max(8,L.h),cy=(L.y0+L.y1)/2,lx=(L.x0+L.x1)/2;
+    const line=W.filter(w=>Math.abs((w.y0+w.y1)/2-cy)<h*.6).sort((a,b)=>a.x0-b.x0);if(excl&&excl.test(nrm(line.map(w=>w.t).join(' '))))continue;
+    const right=line.filter(w=>w.x0>=L.x1-2&&w.x0-L.x1<h*16);let v=ext(right.slice(0,7).map(w=>w.t).join(' '));if(v)return v;
+    const below=W.filter(w=>w.y0>L.y1-h*.3&&w.y0-L.y1<h*4&&w.x1>L.x0-h*3&&w.x0<L.x1+h*12);
+    for(let k=0;k<2&&below.length;k++){const y0=Math.min(...below.map(w=>w.y0)),row=below.filter(w=>w.y0<y0+h*.8).sort((a,b)=>a.x0-b.x0);
+      const ix=row.reduce((bi,w,i)=>Math.abs((w.x0+w.x1)/2-lx)<Math.abs((row[bi].x0+row[bi].x1)/2-lx)?i:bi,0);
+      v=ext(row.slice(Math.max(0,ix-1),ix+6).map(w=>w.t).join(' '));if(v)return v;row.forEach(w=>below.splice(below.indexOf(w),1))}}
+  return null}
+function tsvWords(tsv){return String(tsv||'').split('\n').map(l=>l.split('\t')).filter(c=>c[0]==='5'&&c[11]&&c[11].trim()).map(c=>({t:c[11].trim(),x0:+c[6],y0:+c[7],x1:+c[6]+ +c[8],y1:+c[7]+ +c[9],h:+c[9]}))}
+function parsePass(txt,W){const L=String(txt).split(/\n+/).map(x=>x.trim()).filter(Boolean),N=L.map(nrm),r={};
   const near=(i,f)=>{for(const j of [i,i+1,i+2])if(j<L.length){const v=f(L[j],N[j]);if(v)return v}return null};
   N.forEach((n,i)=>{
     if(!r.mere&&/\bMERE\b/.test(n)&&!/GRAND/.test(n)){const v=near(i,x=>frNums(x)[0]);if(v)r.mere=v}
-    if(!r.naissance&&/NAISS|\bNE\(?E?\)? LE\b/.test(n)&&!/EXPLOIT|LIEU|PAYS|CHEPTEL/.test(n)){const v=near(i,x=>dateIn(x));if(v)r.naissance=v}
-    if(!r.sexe&&/SEXE/.test(n)){const v=near(i,(x,nn)=>{const t=nn.replace(/.*SEXE/,'');return/FEMELLE|\bF\b/.test(t)?'Femelle':/\bMALE\b|\bM\b/.test(t)?'Mâle':null});if(v)r.sexe=v}
+    if(!r.naissance&&/NAISS|\bNE\(?E?\)? LE\b/.test(n)&&!/EXPLOIT|LIEU|PAYS|CHEPTEL|MERE|PERE/.test(n)){const v=near(i,x=>dateIn(x));if(v)r.naissance=v}
+    if(!r.sexe&&/SEXE/.test(n)){const v=near(i,(x,nn)=>sexIn(nn.replace(/.*SEXE/,'')));if(v)r.sexe=v}
+    if(!r.race&&/RACIAL|\bRACE\b/.test(n)){const v=near(i,(x,nn)=>raceIn(nn.replace(/.*(RACIAL|RACE)/,'')));if(v)r.race=v}
     if(!r.nom&&/^NOM\b/.test(n)&&!/DETENT|ELEV|EXPLOIT|PROPRI|PERE|MERE|NAISS/.test(n)){const v=L[i].replace(/^nom\s*(de l.animal)?\s*[:.]?\s*/i,'').trim();if(v&&/[A-Za-zÀ-ÿ]{2}/.test(v)&&v.length<25&&!/\d{4}/.test(v))r.nom=v}});
   const all=[];L.forEach((x,i)=>frNums(x).forEach(d=>all.push({d,mere:/\bMERE\b/.test(N[i])||(i>0&&/\bMERE\b/.test(N[i-1])&&!frNums(L[i-1]).length)})));
-  const an=all.find(o=>!o.mere&&o.d!==r.mere);if(an)r.boucle=fmtB(an.d);if(r.mere)r.mere=fmtB(r.mere);
+  const an=all.find(o=>!o.mere&&o.d!==r.mere);if(an)r.boucle=an.d;
+  if(W&&W.length){const g={naissance:geoFind(W,/NAISS/,/EXPLOIT|LIEU|PAYS|CHEPTEL|MERE|PERE/,dateIn),sexe:geoFind(W,/^SEXE/,null,sexIn),race:geoFind(W,/RACIAL|^RACE/,null,raceIn),
+      mere:geoFind(W,/MERE/,/GRAND/,x=>frNums(x)[0]||ten(x)),boucle:geoFind(W,/NATIONAL|IDENTIF/,/MERE|PERE|EXPLOIT|CHEPTEL|DETENT|ELEVEUR/,x=>frNums(x)[0]||ten(x))};
+    for(const k in g)if(g[k])r[k]=g[k]}
+  if(r.boucle&&r.mere&&r.boucle===r.mere){const o=all.find(x=>x.d!==r.mere);if(o)r.boucle=o.d;else delete r.mere}
+  if(r.boucle)r.boucle=fmtB(r.boucle);if(r.mere)r.mere=fmtB(r.mere);
   if(!r.naissance){const ds=L.map(dateIn).filter(Boolean).sort();if(ds.length)r.naissance=ds[0]}
-  const T=' '+N.join(' ').replace(/['’`]/g,' ')+' ';
-  if(!r.sexe){if(/FEMELLE/.test(T))r.sexe='Femelle';else if(/\bMALE\b/.test(T))r.sexe='Mâle'}
-  for(const x of RACES){if(T.includes(' '+nrm(x).replace(/['’]/g,' ')+' ')||T.includes(nrm(x).replace(/['’]/g,' ')+' ')){r.race=x==='Croisé'?'Croisée':x;break}}
+  const T=N.join(' ');if(!r.sexe){if(/FEMELLE/.test(T))r.sexe='Femelle';else if(/\bMALE\b/.test(T))r.sexe='Mâle'}
+  if(!r.race){const v=raceIn(T.replace(/\b\d{2}\b/g,' '));if(v)r.race=v}
   r.espece='Bovin';return r}
+const KEYS=['boucle','naissance','sexe','race','mere'],scoreP=r=>KEYS.filter(k=>r[k]).length;
+async function ocrPass(im,p){await TESS.setParameters({tessedit_pageseg_mode:p.psm});const {data}=await TESS.recognize(prepPass(im,p.rot,p.bin),{},{text:true,tsv:true});return{text:data.text||'',words:tsvWords(data.tsv)}}
 function scanPass(lid){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
   inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
     modal('Lecture du passeport',`<div class="scanbar"><i id="scP" style="width:4%"></i></div><p class="meta" id="scT">Préparation de la photo…</p>`,null);
-    const say=t=>{const e=$('#scT');if(e)e.textContent=t};
-    try{const cv=await prepImg(f);say('Chargement du lecteur… (la première fois peut prendre quelques secondes)');await loadTess();
-      if(!TESS)TESS=await Tesseract.createWorker('fra',1,Object.assign({logger:m=>{const p=$('#scP');if(!p)return;if(m.status==='recognizing text'){p.style.width=Math.round(12+m.progress*88)+'%';say('Lecture du texte… '+Math.round(m.progress*100)+' %')}else if(typeof m.progress==='number')p.style.width=Math.round(4+m.progress*8)+'%'}},TESS_CDN));
-      say('Lecture du texte…');const {data}=await TESS.recognize(cv);const r=parsePass(data&&data.text||'');
-      const got=[['boucle','n° de boucle'],['naissance','date de naissance'],['sexe','sexe'],['race','race'],['mere','mère'],['nom','nom']],ok=got.filter(g=>r[g[0]]).map(g=>g[1]),miss=got.slice(0,5).filter(g=>!r[g[0]]).map(g=>g[1]);
-      if(!r.boucle&&ok.length<2){say('Je n\'ai pas réussi à lire ce passeport. Reprends la photo bien à plat, nette, sans reflet, le passeport remplissant l\'écran.');return}
+    const say=t=>{const e=$('#scT');if(e)e.textContent=t};let step='',raw=[];
+    try{const im=await loadImg(f);say('Chargement du lecteur… (la première fois peut prendre quelques secondes)');await loadTess();
+      if(!TESS)TESS=await Tesseract.createWorker('fra',1,Object.assign({logger:m=>{const pb=$('#scP');if(!pb)return;if(m.status==='recognizing text'){pb.style.width=Math.round(12+m.progress*88)+'%';say(step+Math.round(m.progress*100)+' %')}else if(typeof m.progress==='number')pb.style.width=Math.round(4+m.progress*8)+'%'}},TESS_CDN));
+      const P=[{rot:0,bin:false,psm:'3'},{rot:0,bin:true,psm:'11'},{rot:90,bin:false,psm:'3'},{rot:270,bin:false,psm:'3'}],acc={};
+      for(let i=0;i<P.length;i++){if(i===1&&scoreP(acc)>=5)break;if(i>=2&&acc.boucle)break;
+        step=i===0?'Lecture du passeport… ':i===1?'Lecture approfondie… ':'Photo de travers ? Je la tourne… ';
+        const o=await ocrPass(im,P[i]);raw.push(o.text);const r=parsePass(o.text,o.words);if(P[i].rot===0||r.boucle)for(const k in r)if(!acc[k]&&r[k])acc[k]=r[k]}
+      const r=acc,got=[['boucle','n° de boucle'],['naissance','date de naissance'],['sexe','sexe'],['race','race'],['mere','mère'],['nom','nom']],ok=got.filter(g=>r[g[0]]).map(g=>g[1]),miss=got.slice(0,5).filter(g=>!r[g[0]]).map(g=>g[1]);
+      const rawT=raw.join('\n— — —\n').trim();
+      if(!r.boucle&&scoreP(r)<2){const t=$('#scT');if(t){t.innerHTML=`Je n'ai pas réussi à lire ce passeport. Reprends la photo <b>bien à plat, nette, sans reflet</b>, en remplissant l'écran avec la partie où sont le numéro et la date de naissance.${rawT?`<details style="margin-top:10px"><summary>Voir le texte lu</summary><pre class="scanraw">${esc(rawT)}</pre></details>`:''}<div class="acts"><button class="pri" id="scAg">Reprendre une photo</button><button id="scMan">Saisir à la main</button></div>`;
+        $('#scAg').onclick=()=>scanPass(lid);$('#scMan').onclick=()=>animForm(null,lid)}return}
       const dup=r.boucle&&Object.values(ANIM).find(a=>(a.boucle||'').replace(/\D/g,'')===r.boucle.replace(/\D/g,''));
       if(dup){toast('Cet animal est déjà enregistré');return animForm(dup.id)}
-      r.scan=`Lu sur le passeport : ${ok.join(', ')}.${miss.length?' À compléter : '+miss.join(', ')+'.':''} Vérifie avant d'enregistrer.`;
+      r.scan=`Lu sur le passeport : ${ok.join(', ')}.${miss.length?' À compléter : '+miss.join(', ')+'.':''} Vérifie avant d'enregistrer.`;if(miss.length)r.raw=rawT;
       animForm(null,lid,r)}catch(e){say('Lecture impossible : '+(e&&e.message||e)+'. Vérifie la connexion internet et réessaie.')}};
   inp.click()}
 /* ================= découper / dessiner une parcelle ================= */
@@ -1175,7 +1220,7 @@ function soinsCSV(){const rows=[['Date','Boucle','Nom','Lot','Intervention','Pro
   csv('registre-sanitaire-'+(CO.name||'elevage'),rows)}
 const lotOpts=cur=>`<option value="">Sans lot</option>${Object.values(LOTS).map(l=>`<option value="${l.id}" ${l.id===cur?'selected':''}>${esc(l.nom)}</option>`).join('')}`;
 function animForm(id,lid,pre){const a=id?ANIM[id]:null;const l=lid?LOTS[lid]:null;pre=pre||{};const sx=a?a.sexe:(pre.sexe||'');
-  modal(a?'Animal '+(a.boucle||''):'Nouvel animal',`${a?'':pre.scan?`<div class="scanok">📷 ${esc(pre.scan)}</div>`:'<button type="button" class="scanb" id="aScan">📷 Scanner un passeport bovin</button>'}<div class="two">${fld('aB','N° de boucle',a?a.boucle:(pre.boucle||''),'text','placeholder="FR 12 3456 7890"'+(pre.scan?'':' autofocus'))}${fld('aNm','Nom',a?a.nom||'':(pre.nom||''))}</div>
+  modal(a?'Animal '+(a.boucle||''):'Nouvel animal',`${a?'':pre.scan?`<div class="scanok">📷 ${esc(pre.scan)}${pre.raw?`<details><summary>Voir le texte lu</summary><pre class="scanraw">${esc(pre.raw)}</pre></details>`:''}</div>`:'<button type="button" class="scanb" id="aScan">📷 Scanner un passeport bovin</button>'}<div class="two">${fld('aB','N° de boucle',a?a.boucle:(pre.boucle||''),'text','placeholder="FR 12 3456 7890"'+(pre.scan?'':' autofocus'))}${fld('aNm','Nom',a?a.nom||'':(pre.nom||''))}</div>
    <div class="two"><label class="fld"><span>Espèce</span><select id="aE">${ESPECES.map(e=>`<option ${(a?a.espece:(pre.espece||(l?l.espece:'Bovin')))===e?'selected':''}>${e}</option>`).join('')}</select></label>${fld('aR','Race',a?a.race||'':(pre.race||''),'text','placeholder="ex. Charolaise"')}</div>
    <div class="sec" style="margin-top:0">Sexe</div><div class="chips" id="aS">${['Femelle','Mâle','Mâle castré'].map(s=>`<button class="chip ${s===sx?'on':''}" data-v="${s}" style="padding:6px 12px">${s}</button>`).join('')}</div>
    <div class="two">${fld('aN','Date de naissance',a?a.naissance||'':(pre.naissance||''),'date')}${fld('aM','Boucle de la mère',a?a.mere||'':(pre.mere||''))}</div>
