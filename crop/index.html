@@ -933,7 +933,7 @@ function parsePass(txt,W){const L=String(txt).split(/\n+/).map(x=>x.trim()).filt
     if(!r.naissance&&/NAISS|\bNE\(?E?\)? LE\b/.test(n)&&!/EXPLOIT|LIEU|PAYS|CHEPTEL|MERE|PERE/.test(n)){const v=near(i,x=>dateIn(x));if(v)r.naissance=v}
     if(!r.sexe&&/S[E3]X[EF]/.test(n)){const v=near(i,(x,nn)=>sexIn(nn.replace(/.*S[E3]X[EF]/,'')));if(v)r.sexe=v}
     if(!r.race&&/RACIAL|\bRACE\b/.test(n)){const v=near(i,(x,nn)=>raceIn(nn.replace(/.*(RACIAL|RACE)/,'')));if(v)r.race=v}
-    if(!r.nom&&/^NOM\b/.test(n)&&!/DETENT|ELEV|EXPLOIT|PROPRI|PERE|MERE|NAISS/.test(n)){const v=L[i].replace(/^nom\s*(de l.animal)?\s*[:.]?\s*/i,'').trim();if(v&&/[A-Za-zÀ-ÿ]{2}/.test(v)&&v.length<25&&!/\d{4}/.test(v))r.nom=v}});
+    if(!r.nom&&/^NOM\b/.test(n)&&!/DETENT|ELEV|EXPLOIT|PROPRI|PERE|MERE|NAISS/.test(n)){const v=L[i].replace(/^nom\s*(du bovin|de l.animal|de la b[eê]te)?\s*[:.]?\s*/i,'').trim();if(v&&/[A-Za-zÀ-ÿ]{2}/.test(v)&&v.length<25&&!/\d{4}/.test(v))r.nom=v}});
   const all=[];L.forEach((x,i)=>frNums(x).forEach(d=>all.push({d,mere:/\bMERE\b/.test(N[i])||(i>0&&/\bMERE\b/.test(N[i-1])&&!frNums(L[i-1]).length)})));
   const an=all.find(o=>!o.mere&&o.d!==r.mere);if(an)r.boucle=an.d;
   if(an){const li=L.findIndex(x=>frNums(x).includes(an.d));if(li>=0){const rest=L[li].slice(Math.max(0,L[li].search(/F\s?R[\s.:\-]*[0-9OQDILSBZ]/i)));const after=rest.replace(/^F\s?R[\s.:\-]*[0-9OQDILSBZ|!\s.]{10,22}/i,' ');
