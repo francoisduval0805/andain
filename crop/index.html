@@ -393,6 +393,10 @@ h1,h2,h3,.page h1,.sh-head h2,.mbox h3,.login h1{font-family:var(--serif);font-w
  .sheet{border-radius:26px}
  .mbox{border-radius:26px}
 }
+/* scan du passeport bovin */
+.scanb{width:100%;height:52px;border-radius:16px;background:var(--soft);color:var(--green);font:800 15px var(--font);margin:0 0 14px;border:1.5px dashed #9CC28A}
+.scanok{background:var(--soft);color:var(--green);border-radius:14px;padding:10px 12px;font-size:13.5px;font-weight:600;margin:0 0 14px;line-height:1.4}
+.scanbar{height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 10px}.scanbar i{display:block;height:100%;background:var(--green);border-radius:9px;transition:width .3s}
 /* sélection multiple des animaux */
 .aselb{margin-left:auto;font:700 13px var(--font);color:var(--green);padding:5px 12px;border-radius:99px;background:var(--soft)}
 .aselbar{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#17251C;color:#fff;border-radius:18px;padding:9px 10px 9px 14px;margin:0 0 8px;box-shadow:0 10px 24px -12px #0008}
@@ -868,6 +872,49 @@ function renderElev(){batLayer.clearLayers();elevLayer.clearLayers();if(!ELEV())
     const html=ms.map(m=>{const l=LOTS[m.lot_id];return`<span style="background:${l.couleur||'#8c4a2f'}">${ESP_ICO[l.espece]||'🐾'} ${nbOf(m)}</span>`}).join('');
     L.marker(c,{icon:L.divIcon({className:'',html:`<div class="elb">${html}</div>`,iconSize:[10,10],iconAnchor:[-14,26]}),interactive:false}).addTo(elevLayer)})}
 
+
+/* ================= scan du passeport bovin ================= */
+let TESS=null;
+const TESS_CDN={workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/fra@1.0.0/4.0.0_best_int'};
+function loadTess(){return new Promise((ok,ko)=>{if(window.Tesseract)return ok();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok();sc.onerror=()=>ko(new Error('lecteur non chargé'));document.head.appendChild(sc)})}
+function prepImg(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,2400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
+    const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const g=Math.max(0,Math.min(255,(.299*p[i]+.587*p[i+1]+.114*p[i+2]-128)*1.45+138));p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);URL.revokeObjectURL(u);ok(c)};
+  im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('photo illisible'))};im.src=u})}
+const RACES=['Charolaise','Limousine',"Blonde d'Aquitaine",'Salers','Aubrac','Parthenaise','Rouge des prés','Bazadaise','Gasconne','Bretonne pie noir',"Prim'Holstein",'Holstein','Normande','Montbéliarde','Simmental','Abondance','Tarentaise','Brune','Jersiaise','Hereford','Angus','Highland','Croisée','Croisé'];
+const nrm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+const fixD=t=>t.replace(/[OQD]/gi,'0').replace(/[IL|!]/gi,'1').replace(/S/gi,'5').replace(/B/gi,'8').replace(/Z/gi,'2').replace(/\D/g,'');
+function frNums(line){const out=[],re=/F\s?R[\s.:\-]*([0-9OQDILSBZ|!\s.]{10,22})/gi;let m;while((m=re.exec(line))){const d=fixD(m[1]);if(d.length>=10)out.push(d.slice(0,10))}return out}
+const fmtB=d=>`FR ${d.slice(0,2)} ${d.slice(2,6)} ${d.slice(6,10)}`;
+function dateIn(t){const m=t.match(/(\d{1,2})\s?[\/.\-]\s?(\d{1,2})\s?[\/.\-]\s?((?:19|20)\d{2})/);if(!m)return null;const d=+m[1],mo=+m[2];if(d<1||d>31||mo<1||mo>12)return null;return`${m[3]}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
+function parsePass(txt){const L=String(txt).split(/\n+/).map(x=>x.trim()).filter(Boolean),N=L.map(nrm),r={};
+  const near=(i,f)=>{for(const j of [i,i+1,i+2])if(j<L.length){const v=f(L[j],N[j]);if(v)return v}return null};
+  N.forEach((n,i)=>{
+    if(!r.mere&&/\bMERE\b/.test(n)&&!/GRAND/.test(n)){const v=near(i,x=>frNums(x)[0]);if(v)r.mere=v}
+    if(!r.naissance&&/NAISS|\bNE\(?E?\)? LE\b/.test(n)&&!/EXPLOIT|LIEU|PAYS|CHEPTEL/.test(n)){const v=near(i,x=>dateIn(x));if(v)r.naissance=v}
+    if(!r.sexe&&/SEXE/.test(n)){const v=near(i,(x,nn)=>{const t=nn.replace(/.*SEXE/,'');return/FEMELLE|\bF\b/.test(t)?'Femelle':/\bMALE\b|\bM\b/.test(t)?'Mâle':null});if(v)r.sexe=v}
+    if(!r.nom&&/^NOM\b/.test(n)&&!/DETENT|ELEV|EXPLOIT|PROPRI|PERE|MERE|NAISS/.test(n)){const v=L[i].replace(/^nom\s*(de l.animal)?\s*[:.]?\s*/i,'').trim();if(v&&/[A-Za-zÀ-ÿ]{2}/.test(v)&&v.length<25&&!/\d{4}/.test(v))r.nom=v}});
+  const all=[];L.forEach((x,i)=>frNums(x).forEach(d=>all.push({d,mere:/\bMERE\b/.test(N[i])||(i>0&&/\bMERE\b/.test(N[i-1])&&!frNums(L[i-1]).length)})));
+  const an=all.find(o=>!o.mere&&o.d!==r.mere);if(an)r.boucle=fmtB(an.d);if(r.mere)r.mere=fmtB(r.mere);
+  if(!r.naissance){const ds=L.map(dateIn).filter(Boolean).sort();if(ds.length)r.naissance=ds[0]}
+  const T=' '+N.join(' ').replace(/['’`]/g,' ')+' ';
+  if(!r.sexe){if(/FEMELLE/.test(T))r.sexe='Femelle';else if(/\bMALE\b/.test(T))r.sexe='Mâle'}
+  for(const x of RACES){if(T.includes(' '+nrm(x).replace(/['’]/g,' ')+' ')||T.includes(nrm(x).replace(/['’]/g,' ')+' ')){r.race=x==='Croisé'?'Croisée':x;break}}
+  r.espece='Bovin';return r}
+function scanPass(lid){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
+    modal('Lecture du passeport',`<div class="scanbar"><i id="scP" style="width:4%"></i></div><p class="meta" id="scT">Préparation de la photo…</p>`,null);
+    const say=t=>{const e=$('#scT');if(e)e.textContent=t};
+    try{const cv=await prepImg(f);say('Chargement du lecteur… (la première fois peut prendre quelques secondes)');await loadTess();
+      if(!TESS)TESS=await Tesseract.createWorker('fra',1,Object.assign({logger:m=>{const p=$('#scP');if(!p)return;if(m.status==='recognizing text'){p.style.width=Math.round(12+m.progress*88)+'%';say('Lecture du texte… '+Math.round(m.progress*100)+' %')}else if(typeof m.progress==='number')p.style.width=Math.round(4+m.progress*8)+'%'}},TESS_CDN));
+      say('Lecture du texte…');const {data}=await TESS.recognize(cv);const r=parsePass(data&&data.text||'');
+      const got=[['boucle','n° de boucle'],['naissance','date de naissance'],['sexe','sexe'],['race','race'],['mere','mère'],['nom','nom']],ok=got.filter(g=>r[g[0]]).map(g=>g[1]),miss=got.slice(0,5).filter(g=>!r[g[0]]).map(g=>g[1]);
+      if(!r.boucle&&ok.length<2){say('Je n\'ai pas réussi à lire ce passeport. Reprends la photo bien à plat, nette, sans reflet, le passeport remplissant l\'écran.');return}
+      const dup=r.boucle&&Object.values(ANIM).find(a=>(a.boucle||'').replace(/\D/g,'')===r.boucle.replace(/\D/g,''));
+      if(dup){toast('Cet animal est déjà enregistré');return animForm(dup.id)}
+      r.scan=`Lu sur le passeport : ${ok.join(', ')}.${miss.length?' À compléter : '+miss.join(', ')+'.':''} Vérifie avant d'enregistrer.`;
+      animForm(null,lid,r)}catch(e){say('Lecture impossible : '+(e&&e.message||e)+'. Vérifie la connexion internet et réessaie.')}};
+  inp.click()}
 /* ================= découper / dessiner une parcelle ================= */
 function rebuildCut(){CUTP=new Set(Object.values(PARCELS).map(p=>p.camp&&p.camp.cut).filter(Boolean))}
 function hideCut(){CUTP.forEach(k=>{if(!PK.has(k)){const f=feats.get(k);if(f){vec.removeLayer(f.layer);feats.delete(k)}}})}
@@ -1127,11 +1174,11 @@ function soinsCSV(){const rows=[['Date','Boucle','Nom','Lot','Intervention','Pro
     rows.push([dFr(x.date),a.boucle||'',a.nom||'',(LOTS[a.lot_id]||{}).nom||'',x.type,x.produit||'',d.lotp||'',x.dose||'',c?String(Math.round(c.cout*100)/100):'',d.av||'',d.al||'',d.vet||'',d.veau||'',d.sexe||'',d.facilite||'',d.poids_veau||'',d.etat||'',d.poids_kg||'',x.note||''])});
   csv('registre-sanitaire-'+(CO.name||'elevage'),rows)}
 const lotOpts=cur=>`<option value="">Sans lot</option>${Object.values(LOTS).map(l=>`<option value="${l.id}" ${l.id===cur?'selected':''}>${esc(l.nom)}</option>`).join('')}`;
-function animForm(id,lid){const a=id?ANIM[id]:null;const l=lid?LOTS[lid]:null;const sx=a?a.sexe:'';
-  modal(a?'Animal '+(a.boucle||''):'Nouvel animal',`<div class="two">${fld('aB','N° de boucle',a?a.boucle:'','text','placeholder="FR 12 3456 7890" autofocus')}${fld('aNm','Nom',a?a.nom||'':'')}</div>
-   <div class="two"><label class="fld"><span>Espèce</span><select id="aE">${ESPECES.map(e=>`<option ${(a?a.espece:(l?l.espece:'Bovin'))===e?'selected':''}>${e}</option>`).join('')}</select></label>${fld('aR','Race',a?a.race||'':'','text','placeholder="ex. Charolaise"')}</div>
+function animForm(id,lid,pre){const a=id?ANIM[id]:null;const l=lid?LOTS[lid]:null;pre=pre||{};const sx=a?a.sexe:(pre.sexe||'');
+  modal(a?'Animal '+(a.boucle||''):'Nouvel animal',`${a?'':pre.scan?`<div class="scanok">📷 ${esc(pre.scan)}</div>`:'<button type="button" class="scanb" id="aScan">📷 Scanner un passeport bovin</button>'}<div class="two">${fld('aB','N° de boucle',a?a.boucle:(pre.boucle||''),'text','placeholder="FR 12 3456 7890"'+(pre.scan?'':' autofocus'))}${fld('aNm','Nom',a?a.nom||'':(pre.nom||''))}</div>
+   <div class="two"><label class="fld"><span>Espèce</span><select id="aE">${ESPECES.map(e=>`<option ${(a?a.espece:(pre.espece||(l?l.espece:'Bovin')))===e?'selected':''}>${e}</option>`).join('')}</select></label>${fld('aR','Race',a?a.race||'':(pre.race||''),'text','placeholder="ex. Charolaise"')}</div>
    <div class="sec" style="margin-top:0">Sexe</div><div class="chips" id="aS">${['Femelle','Mâle','Mâle castré'].map(s=>`<button class="chip ${s===sx?'on':''}" data-v="${s}" style="padding:6px 12px">${s}</button>`).join('')}</div>
-   <div class="two">${fld('aN','Date de naissance',a?a.naissance||'':'','date')}${fld('aM','Boucle de la mère',a?a.mere||'':'')}</div>
+   <div class="two">${fld('aN','Date de naissance',a?a.naissance||'':(pre.naissance||''),'date')}${fld('aM','Boucle de la mère',a?a.mere||'':(pre.mere||''))}</div>
    <label class="fld"><span>Lot</span><select id="aL">${lotOpts(a?a.lot_id:lid)}</select></label>
    ${fld('aNote','Note',a?a.note||'':'')}
    ${a?`<div class="two">${fld('aOut','Sorti le (vente, mort…)',a.sorti||'','date')}<div></div></div><p class="meta">Âge : ${age(a.naissance)}</p>${animHealth(a)}<div class="acts"><button class="warn" id="aDel">Supprimer l'animal</button></div>`:''}`,async()=>{
@@ -1140,7 +1187,7 @@ function animForm(id,lid){const a=id?ANIM[id]:null;const l=lid?LOTS[lid]:null;co
     if(a){Object.assign(a,row);db(sb.from('crop_animaux').update(row).eq('id',a.id));refresh();return}
     const {data,error}=await sb.from('crop_animaux').insert(Object.assign({company_id:CO.id},row)).select().single();if(error){toast('Erreur : '+error.message);return false}ANIM[data.id]=data;refresh();toast('Animal ajouté')});
   $$('#aS .chip').forEach(b=>b.onclick=()=>{const w=b.classList.contains('on');$$('#aS .chip').forEach(x=>x.classList.remove('on'));if(!w)b.classList.add('on')});
-  if(a)bindHealth(a);
+  if(a)bindHealth(a);const scb=$('#aScan');if(scb)scb.onclick=()=>scanPass(($('#aL')&&$('#aL').value)||lid||null);
   const d=$('#aDel');if(d)d.onclick=()=>confirmBox(`Supprimer l'animal ${a.boucle} ?`,()=>{delete ANIM[a.id];Object.values(SOINS).forEach(x=>{if(x.animal_id===a.id)delete SOINS[x.id]});refresh();db(sb.from('crop_animaux').delete().eq('id',a.id))},'Pour une vente ou une mort, indiquez plutôt la date de sortie : l\'animal reste dans l\'historique.')}
 function bulkAnim(lid){const ks=Object.keys(LOTS);if(!lid&&ks.length===1)lid=ks[0];const l=lid?LOTS[lid]:null;
   modal('Ajouter des animaux',`<label class="fld"><span>Dans le lot</span><select id="kL">${lotOpts(lid)}</select></label>
@@ -1169,7 +1216,7 @@ function renderElevPage(){const el=$('#elevPage');if(!ELEV()){el.innerHTML=`${he
   const hist=Object.values(MOUV).filter(m=>LOTS[m.lot_id]&&!m.prevu).sort((a,b)=>(b.sortie||'9999').localeCompare(a.sortie||'9999')||b.entree.localeCompare(a.entree)).slice(0,15);
   el.innerHTML=`${head('Élevage')}
    <div class="kpi"><div><b>${act.length}</b><span>animaux</span></div><div><b>${past}</b><span>au pâturage</span></div><div><b>${bat}</b><span>en bâtiment</span></div></div>
-   <div class="acts" style="margin:0 0 4px"><button class="pri" id="eLot">+ Nouveau lot</button><button id="eAn">+ Ajouter des animaux</button><button id="eBat">+ Dessiner un bâtiment</button>${isMgr()?'<button id="ePlan">🚚 Planifier un déplacement</button>':''}</div>
+   <div class="acts" style="margin:0 0 4px"><button class="pri" id="eLot">+ Nouveau lot</button><button id="eAn">+ Ajouter des animaux</button><button id="eScan">📷 Scanner un passeport</button><button id="eBat">+ Dessiner un bâtiment</button>${isMgr()?'<button id="ePlan">🚚 Planifier un déplacement</button>':''}</div>
    ${plannedMoves().length?`<div class="sec">Déplacements prévus (${plannedMoves().length})</div><div class="day">${plannedMoves().map(pmRow).join('')}</div>`:''}
    <div class="sec">Lots (${lots.length})</div>
    ${lots.map(l=>{const m=openMouv(l.id),n=animsOf(l.id).length;return`<button class="row" data-lot="${l.id}"><span class="dot" style="background:${l.couleur}"></span><div style="flex:1"><div class="t">${ESP_ICO[l.espece]||''} ${esc(l.nom)} <span class="meta">· ${n} animaux</span></div><div class="d">${placeTxt(m)}${(g=>g!=null?' · GMQ '+gFmt(g):'')(lotGmq(l.id))}</div></div><span class="okb" style="background:var(--ink)" data-mv="${l.id}">Déplacer</span></button>`}).join('')||'<div class="meta">Créez un lot pour regrouper vos animaux (ex. Génisses, Vaches allaitantes, Brebis).</div>'}
@@ -1179,7 +1226,7 @@ function renderElevPage(){const el=$('#elevPage');if(!ELEV()){el.innerHTML=`${he
    <div class="sec">Soins récents</div><div class="day">${Object.values(SOINS).filter(x=>ANIM[x.animal_id]).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,8).map(x=>`<div class="job" data-an="${x.animal_id}"><div style="flex:1"><div class="t" style="font-size:14.5px">${soinIco(x.type)} ${esc(x.type)} · ${esc(ANIM[x.animal_id].boucle)}</div><div class="d">${soinLine(x)||'—'}</div></div><span class="meta">${dFr(x.date)}</span></div>`).join('')||'<div class="meta">Ouvrez un animal ou un lot pour enregistrer un soin (vaccin, déparasitage…).</div>'}</div>
    <div class="acts" style="margin-top:6px"><button id="eReg">📋 Registre sanitaire (CSV)</button></div>
    <div class="sec">Mouvements récents</div><div class="day">${hist.map(mouvRow).join('')||'<div class="meta">Aucun mouvement pour l\'instant.</div>'}</div>`;
-  $('#eLot').onclick=()=>lotForm();const ep=$('#ePlan');if(ep)ep.onclick=()=>placeLot({plan:true});bindPm('#elevPage');$('#eAn').onclick=()=>bulkAnim(null);$('#eBat').onclick=startDrawBat;$('#eReg').onclick=soinsCSV;
+  $('#eLot').onclick=()=>lotForm();const ep=$('#ePlan');if(ep)ep.onclick=()=>placeLot({plan:true});bindPm('#elevPage');$('#eAn').onclick=()=>bulkAnim(null);$('#eScan').onclick=()=>scanPass(null);$('#eBat').onclick=startDrawBat;$('#eReg').onclick=soinsCSV;
   $$('#elevPage [data-lot]').forEach(b=>b.onclick=()=>lotModal(b.dataset.lot));$$('#elevPage [data-mv]').forEach(b=>b.onclick=e=>{e.stopPropagation();placeLot({lot:LOTS[b.dataset.mv]})});
   $$('#elevPage [data-bat]').forEach(b=>b.onclick=()=>{const x=BATS[b.dataset.bat];show('map');if(x&&x.geo)map.fitBounds(L.geoJSON(x.geo).getBounds(),{maxZoom:19});setTimeout(()=>batModal(b.dataset.bat),350)});
   $$('#elevPage [data-an]').forEach(b=>b.onclick=()=>animForm(b.dataset.an));$$('#elevPage [data-out]').forEach(x=>x.onclick=()=>sortirLot(x.dataset.out));bindAsel(sans)}
