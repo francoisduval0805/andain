@@ -935,13 +935,17 @@ function parsePass(txt,W){const L=String(txt).split(/\n+/).map(x=>x.trim()).filt
     if(!r.race&&/RACIAL|\bRACE\b/.test(n)){const v=near(i,(x,nn)=>raceIn(nn.replace(/.*(RACIAL|RACE)/,'')));if(v)r.race=v}
     if(!r.nom&&/^NOM\b/.test(n)&&!/DETENT|ELEV|EXPLOIT|PROPRI|PERE|MERE|NAISS/.test(n)){const v=L[i].replace(/^nom\s*(du bovin|de l.animal|de la b[eê]te)?\s*[:.]?\s*/i,'').trim();if(v&&/[A-Za-zÀ-ÿ]{2}/.test(v)&&v.length<25&&!/\d{4}/.test(v))r.nom=v}});
   const all=[];L.forEach((x,i)=>frNums(x).forEach(d=>all.push({d,mere:/\bMERE\b/.test(N[i])||(i>0&&/\bMERE\b/.test(N[i-1])&&!frNums(L[i-1]).length)})));
-  const an=all.find(o=>!o.mere&&o.d!==r.mere);if(an)r.boucle=an.d;
+  /* le bon numéro revient 2 fois (passeport + attestation) et ses 4 derniers chiffres = n° de travail */
+  const t4=new Set(N.join(' ').match(/\b\d{4}\b/g)||[]),cnt=new Map();all.forEach(o=>{if(!o.mere&&o.d!==r.mere)cnt.set(o.d,(cnt.get(o.d)||0)+1)});
+  const sc=d=>cnt.get(d)+(t4.has(d.slice(6))?2:0),best=[...cnt.keys()].sort((a,b)=>sc(b)-sc(a))[0],bestS=best?sc(best):0;
+  const an=best?all.find(o=>o.d===best):null;if(an)r.boucle=an.d;
   if(an){const li=L.findIndex(x=>frNums(x).includes(an.d));if(li>=0){const rest=L[li].slice(Math.max(0,L[li].search(/F\s?R[\s.:\-]*[0-9OQDILSBZ]/i)));const after=rest.replace(/^F\s?R[\s.:\-]*[0-9OQDILSBZ|!\s.]{10,22}/i,' ');
     for(const t of after.split(/\s+/).filter(Boolean).slice(0,4)){const k=nrm(t).replace(/[^A-Z]/g,'');if(!k)continue;const v=sexMap(t);if(v){r.rowSexe=v;break}if(k.length>2)break}
     const dv=dateIn(after);if(dv)r.rowDate=dv}}
   if(W&&W.length){const g={naissance:geoFind(W,/NAISS/,/EXPLOIT|LIEU|PAYS|CHEPTEL|MERE|PERE/,dateIn),sexe:sexNear(W)||geoFind(W,/^S[E3]X[EF]/,null,sexIn),race:geoFind(W,/RACIAL|^RACE/,null,raceIn),
       mere:geoFind(W,/MERE/,/GRAND/,x=>frNums(x)[0]||ten(x)),boucle:geoFind(W,/NATIONAL|IDENTIF/,/MERE|PERE|EXPLOIT|CHEPTEL|DETENT|ELEVEUR/,x=>frNums(x)[0]||ten(x))};
     for(const k in g)if(g[k])r[k]=g[k]}
+  if(best&&bestS>=3)r.boucle=best;
   if(r.boucle&&r.mere&&r.boucle===r.mere){const o=all.find(x=>x.d!==r.mere);if(o)r.boucle=o.d;else delete r.mere}
   if(r.boucle)r.boucle=fmtB(r.boucle);if(r.mere)r.mere=fmtB(r.mere);
   if(!r.sexe&&r.rowSexe)r.sexe=r.rowSexe;if(!r.naissance&&r.rowDate)r.naissance=r.rowDate;delete r.rowSexe;delete r.rowDate;
@@ -985,7 +989,7 @@ function scanPass(lid){const inp=document.createElement('input');inp.type='file'
         $('#scAg').onclick=()=>scanPass(lid);$('#scMan').onclick=()=>animForm(null,lid)}return}
       const dup=r.boucle&&Object.values(ANIM).find(a=>(a.boucle||'').replace(/\D/g,'')===r.boucle.replace(/\D/g,''));
       if(dup){toast('Cet animal est déjà enregistré');return animForm(dup.id)}
-      r.scan=`Lu sur le passeport : ${ok.join(', ')}.${miss.length?' À compléter : '+miss.join(', ')+'.':''} Vérifie avant d'enregistrer.`;if(miss.length)r.raw=rawT;
+      r.scan=`Lu sur le passeport : ${ok.join(', ')}.${miss.length?' À compléter : '+miss.join(', ')+'.':''} Vérifie avant d'enregistrer. (lecteur v5)`;if(miss.length)r.raw=rawT;
       animForm(null,lid,r)}catch(e){say('Lecture impossible : '+(e&&e.message||e)+'. Vérifie la connexion internet et réessaie.')}};
   inp.click()}
 /* ================= découper / dessiner une parcelle ================= */
